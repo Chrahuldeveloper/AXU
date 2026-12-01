@@ -1,4 +1,4 @@
-# AXU
+# Android × Ubuntu
 
 ### Your phone and desktop, connected.
 
