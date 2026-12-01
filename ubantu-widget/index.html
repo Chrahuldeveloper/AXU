@@ -1,653 +1,643 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AXU</title>
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self' https: data:; script-src 'self' https://cdnjs.cloudflare.com 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:;" />
+  <title>AXU — Desktop Companion</title>
 
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
+    :root {
+      color-scheme: dark;
+      --bg: rgba(15, 16, 21, .96);
+      --panel: rgba(255,255,255,.045);
+      --panel-strong: rgba(255,255,255,.065);
+      --line: rgba(255,255,255,.085);
+      --text: #f5f5f7;
+      --muted: #92939d;
+      --soft: #c5c5cc;
+      --red: #f16b70;
+      --red-soft: rgba(241,107,112,.13);
+      --green: #77d7aa;
     }
 
-    body {
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
       width: 100%;
-      height: 100vh;
+      height: 100%;
       overflow: hidden;
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-      color: #f5faff;
       background: transparent;
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+
+    button { font: inherit; }
 
     .widget-container {
       position: relative;
+      display: flex;
+      flex-direction: column;
       width: 100%;
       height: 100vh;
       min-height: 420px;
-      padding: 22px;
+      padding: 17px;
       overflow: hidden;
-      display: flex;
-      flex-direction: column;
-
-      background: rgba(18, 27, 42, 0.72);
-      backdrop-filter: blur(45px) saturate(180%);
-      -webkit-backdrop-filter: blur(45px) saturate(180%);
-
-      border: 1px solid rgba(255,255,255,0.16);
-      border-radius: 30px;
-
-      box-shadow:
-        0 20px 60px rgba(0,0,0,0.3),
-        inset 0 1px 1px rgba(255,255,255,0.2);
-    }
-
-    .widget-container::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 26px;
       background:
-        radial-gradient(circle at 10% 0%, rgba(92,190,255,0.15), transparent 38%),
-        radial-gradient(circle at 100% 100%, rgba(115,95,255,0.12), transparent 38%),
-        linear-gradient(145deg, rgba(255,255,255,0.07), transparent 45%);
+        radial-gradient(circle at 8% 0%, rgba(241,107,112,.10), transparent 34%),
+        radial-gradient(circle at 100% 100%, rgba(255,255,255,.035), transparent 36%),
+        rgba(17,18,23,.94);
+      -webkit-backdrop-filter: blur(35px) saturate(145%);
+      backdrop-filter: blur(35px) saturate(145%);
+      box-shadow: 0 18px 55px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.08);
     }
 
-    .drag-region {
-      -webkit-app-region: drag;
-    }
+    .drag-region { -webkit-app-region: drag; }
+    .no-drag, button, input, textarea { -webkit-app-region: no-drag; }
 
-    .no-drag,
-    button {
-      -webkit-app-region: no-drag;
-    }
-
-    /* PAIRING SCREEN */
-
+    /* Pairing screen — QR markup and IDs are retained for src/index.js. */
     .pair-screen {
       position: absolute;
-      inset: 0;
       z-index: 10;
-
+      inset: 0;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-
-      padding: 26px;
+      padding: 25px;
       text-align: center;
-
-      background: rgba(17, 27, 43, 0.72);
-      backdrop-filter: blur(45px) saturate(180%);
-      -webkit-backdrop-filter: blur(45px) saturate(180%);
-
-      border-radius: 30px;
-
-      transition: opacity 0.45s ease, transform 0.45s ease;
+      border-radius: 26px;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(241,107,112,.12), transparent 35%),
+        rgba(17,18,23,.98);
+      transition: opacity .35s ease, transform .35s ease;
     }
 
     .pair-screen.hidden {
       opacity: 0;
-      transform: scale(0.94);
+      transform: scale(.97);
       pointer-events: none;
     }
 
-    .pair-icon {
-      width: 52px;
-      height: 52px;
+    .pair-icon, .brand-logo {
       display: grid;
       place-items: center;
+      color: #ff9a9e;
+      background: linear-gradient(145deg, rgba(241,107,112,.22), rgba(241,107,112,.06));
+      border: 1px solid rgba(241,107,112,.24);
+      box-shadow: 0 0 30px rgba(241,107,112,.10), inset 0 1px 0 rgba(255,255,255,.12);
+    }
 
+    .pair-icon {
+      width: 54px;
+      height: 54px;
+      margin-bottom: 19px;
       border-radius: 18px;
-      font-size: 27px;
-      color: #a5e5ff;
-
-      background: linear-gradient(
-        145deg,
-        rgba(100,200,255,0.24),
-        rgba(100,150,255,0.08)
-      );
-
-      border: 1px solid rgba(150,220,255,0.25);
-
-      box-shadow:
-        0 0 35px rgba(50,170,255,0.16),
-        inset 0 1px 1px rgba(255,255,255,0.25);
-
-      margin-bottom: 22px;
+      font-size: 28px;
     }
 
-    .pair-title {
-      font-size: 22px;
-      font-weight: 650;
-      letter-spacing: -0.8px;
-    }
-
+    .pair-title { font-size: 21px; font-weight: 700; letter-spacing: -.7px; }
     .pair-description {
-      max-width: 235px;
-      color: rgba(220,235,250,0.62);
+      max-width: 230px;
+      margin-top: 9px;
+      color: var(--muted);
       font-size: 11px;
-      line-height: 1.7;
-      margin-top: 10px;
+      line-height: 1.65;
     }
 
     .qr-frame {
-      width: 184px;
-      height: 184px;
-      margin: 25px 0 18px;
-      padding: 12px;
-
       display: grid;
       place-items: center;
-
-      border-radius: 25px;
-      background: rgba(255,255,255,0.96);
-
-      box-shadow:
-        0 0 35px rgba(48,180,255,0.22),
-        0 0 85px rgba(48,180,255,0.10),
-        inset 0 1px 3px rgba(255,255,255,0.8);
+      width: 184px;
+      height: 184px;
+      margin: 24px 0 17px;
+      padding: 11px;
+      border-radius: 23px;
+      background: #fff;
+      box-shadow: 0 0 35px rgba(241,107,112,.13);
     }
 
-    #qrcode {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    #qrcode img,
-    #qrcode canvas {
-      width: 100% !important;
-      height: 100% !important;
-      object-fit: contain;
-    }
-
-    .pair-instruction {
-      color: #a7e4ff;
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .pair-hint {
-      color: rgba(220,235,250,0.42);
-      font-size: 9px;
-      margin-top: 7px;
-    }
-
-    /* LIQUID GLASS BUTTON */
+    #qrcode { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
+    #qrcode img, #qrcode canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
+    .pair-instruction { color: #ff9a9e; font-size: 11px; font-weight: 650; }
+    .pair-hint { margin-top: 7px; color: #777984; font-size: 9px; }
 
     .pair-button {
       width: 170px;
-      margin-top: 25px;
-      padding: 12px 20px;
-
-      border-radius: 18px;
-      border: 1px solid rgba(255,255,255,0.28);
-
+      margin-top: 23px;
+      padding: 12px 18px;
+      border: 1px solid rgba(255,255,255,.15);
+      border-radius: 14px;
       color: white;
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.2px;
-
-      background:
-        linear-gradient(
-          135deg,
-          rgba(110,205,255,0.34),
-          rgba(65,130,255,0.18)
-        );
-
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-
-      box-shadow:
-        0 8px 25px rgba(30,140,255,0.18),
-        inset 0 1px 1px rgba(255,255,255,0.35);
-
+      background: linear-gradient(135deg, #e96a70, #c94e59);
+      box-shadow: 0 7px 22px rgba(213,77,88,.20);
+      font-size: 11px;
+      font-weight: 700;
       cursor: pointer;
-      transition: all 0.25s ease;
+      transition: transform .2s ease, filter .2s ease;
     }
+    .pair-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+    .pair-button:active { transform: scale(.97); }
 
-    .pair-button:hover {
-      transform: translateY(-2px);
-      background:
-        linear-gradient(
-          135deg,
-          rgba(110,205,255,0.48),
-          rgba(65,130,255,0.28)
-        );
-
-      box-shadow:
-        0 10px 35px rgba(30,140,255,0.28),
-        inset 0 1px 1px rgba(255,255,255,0.45);
-    }
-
-    .pair-button:active {
-      transform: scale(0.96);
-    }
-
-    /* DASHBOARD */
-
+    /* Dashboard */
     .dashboard {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
       position: relative;
       z-index: 1;
-
-      animation: appear 0.5s ease;
-    }
-
-    .dashboard.hidden {
-      display: none;
-    }
-
-    @keyframes appear {
-      from {
-        opacity: 0;
-        transform: translateY(8px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-logo {
-      width: 36px;
-      height: 36px;
-      display: grid;
-      place-items: center;
-      border-radius: 13px;
-
-      color: #a5e5ff;
-      font-size: 21px;
-
-      background: rgba(80,180,255,0.15);
-      border: 1px solid rgba(150,220,255,0.2);
-      box-shadow: inset 0 1px 1px rgba(255,255,255,0.15);
-    }
-
-    .brand-name {
-      font-size: 14px;
-      font-weight: 700;
-      letter-spacing: -0.4px;
-    }
-
-    .brand-name span {
-      color: #70d3ff;
-    }
-
-    .version {
-      font-size: 9px;
-      color: rgba(220,235,250,0.45);
-      letter-spacing: 1px;
-      margin-top: 3px;
-    }
-
-    .live {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 20px;
-
-      font-size: 9px;
-      color: #9ce9ca;
-
-      background: rgba(69,211,157,0.09);
-      border: 1px solid rgba(69,211,157,0.14);
-    }
-
-    .live span {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: #55dfa9;
-      box-shadow: 0 0 8px #55dfa9;
-    }
-
-    .main-content {
-      flex: 1;
       display: flex;
       flex-direction: column;
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      animation: appear .4s ease;
+    }
+    .dashboard.hidden { display: none; }
+    @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+
+    .topbar {
+      display: flex;
+      flex: 0 0 auto;
       align-items: center;
-      justify-content: center;
-    }
-
-    .device-label {
-      color: rgba(220,235,250,0.52);
-      font-size: 10px;
-      letter-spacing: 1.7px;
-      margin-bottom: 25px;
-    }
-
-    .battery-wrapper {
-      width: 150px;
-      height: 170px;
-      display: grid;
-      place-items: center;
-      position: relative;
-    }
-
-    .battery-glow {
-      position: absolute;
-      width: 180px;
-      height: 180px;
-      border-radius: 50%;
-      background: rgba(42,179,255,0.18);
-      filter: blur(48px);
-      animation: breathe 4s ease-in-out infinite;
-    }
-
-    @keyframes breathe {
-      0%, 100% {
-        opacity: 0.65;
-        transform: scale(0.9);
-      }
-      50% {
-        opacity: 1;
-        transform: scale(1.12);
-      }
-    }
-
-    .battery {
-      position: relative;
-      width: 82px;
-      height: 137px;
-      padding: 5px;
-      border-radius: 19px;
-
-      border: 2px solid rgba(125,210,255,0.65);
-      background: rgba(10,35,53,0.42);
-
-      box-shadow:
-        0 0 25px rgba(43,180,255,0.18),
-        inset 0 0 15px rgba(43,180,255,0.08);
-    }
-
-    .battery-cap {
-      position: absolute;
-      width: 29px;
-      height: 5px;
-      top: -7px;
-      left: 24px;
-      border-radius: 5px 5px 0 0;
-      background: #65d6ff;
-      box-shadow: 0 0 9px rgba(65,195,255,0.7);
-    }
-
-    .battery-fill {
-      position: absolute;
-      bottom: 5px;
-      left: 5px;
-      right: 5px;
-      height: 76%;
-      border-radius: 12px;
-
-      background: linear-gradient(
-        180deg,
-        #9beaff,
-        #45c5f5 48%,
-        #168bd4
-      );
-
-      box-shadow: 0 0 20px rgba(52,190,255,0.38);
-    }
-
-    .percentage {
-      display: flex;
-      align-items: flex-start;
-      gap: 2px;
-      margin-top: 13px;
-    }
-
-    .percentage h1 {
-      font-size: 59px;
-      line-height: 1;
-      font-weight: 650;
-      letter-spacing: -4px;
-    }
-
-    .percentage span {
-      color: #72d6ff;
-      font-size: 21px;
-      margin-top: 6px;
-    }
-
-    .battery-caption {
-      color: rgba(220,235,250,0.52);
-      font-size: 11px;
-      margin-top: 7px;
-    }
-
-    .charging-status {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      margin-top: 17px;
-      padding: 8px 13px;
-      border-radius: 20px;
-
-      color: #a9dfff;
-      font-size: 10px;
-
-      background: rgba(49,166,230,0.10);
-      border: 1px solid rgba(90,190,255,0.15);
-    }
-
-    .charging-status .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #5acbff;
-      box-shadow: 0 0 7px #5acbff;
-    }
-
-    footer {
-      padding-top: 16px;
-      border-top: 1px solid rgba(255,255,255,0.09);
-    }
-
-    .device-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .device-icon {
-      width: 37px;
-      height: 37px;
-      display: grid;
-      place-items: center;
-      border-radius: 12px;
-
-      color: #8bdcff;
-      font-size: 17px;
-
-      background: rgba(80,170,225,0.12);
-      border: 1px solid rgba(255,255,255,0.08);
-    }
-
-    .device-details strong {
-      font-size: 11px;
-      font-weight: 600;
-    }
-
-    .device-details p {
-      color: rgba(220,235,250,0.43);
-      font-size: 9px;
-      margin-top: 4px;
-    }
-
-    .connection {
-      margin-left: auto;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      color: #8ee4bd;
-      font-size: 9px;
-    }
-
-    .last-sync {
-      display: flex;
       justify-content: space-between;
-      margin-top: 14px;
-      padding-top: 12px;
-      border-top: 1px solid rgba(255,255,255,0.07);
-      color: rgba(220,235,250,0.42);
-      font-size: 9px;
+      padding: 1px 1px 14px;
     }
 
-    .last-sync strong {
-      color: rgba(235,245,255,0.75);
-      font-weight: 500;
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo { width: 35px; height: 35px; border-radius: 12px; font-size: 20px; }
+    .brand-name { font-size: 14px; font-weight: 800; letter-spacing: -.45px; }
+    .brand-name span { color: var(--red); }
+    .version { margin-top: 3px; color: #777984; font-size: 8px; letter-spacing: 1.05px; }
+
+    .live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 9px;
+      border: 1px solid rgba(119,215,170,.16);
+      border-radius: 20px;
+      color: #9ce4c0;
+      background: rgba(119,215,170,.07);
+      font-size: 8px;
+      font-weight: 700;
+      letter-spacing: .55px;
+    }
+    .live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(119,215,170,.7); }
+
+    .dashboard-scroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 0 1px 7px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,.18) transparent;
+    }
+    .dashboard-scroll::-webkit-scrollbar { width: 4px; }
+    .dashboard-scroll::-webkit-scrollbar-thumb { border-radius: 8px; background: rgba(255,255,255,.16); }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin: 3px 1px 9px;
+    }
+    .section-title { color: #e9e9ed; font-size: 10px; font-weight: 750; letter-spacing: .8px; text-transform: uppercase; }
+    .section-meta { color: #777984; font-size: 8px; }
+
+    .card {
+      margin-bottom: 11px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 17px;
+      background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.025));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
+    }
+
+    /* Battery card */
+    .battery-card {
+      position: relative;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 92% 10%, rgba(241,107,112,.12), transparent 40%),
+        linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.025));
+    }
+    .battery-top { display: flex; align-items: center; justify-content: space-between; }
+    .device-name { color: #f0f0f3; font-size: 11px; font-weight: 700; }
+    .device-subtitle { margin-top: 3px; color: var(--muted); font-size: 8px; }
+    .battery-state {
+      padding: 5px 8px;
+      border: 1px solid rgba(241,107,112,.18);
+      border-radius: 20px;
+      color: #ff9a9e;
+      background: var(--red-soft);
+      font-size: 8px;
+      font-weight: 650;
+    }
+    .battery-main { display: flex; align-items: center; gap: 13px; margin-top: 14px; }
+    .battery-symbol {
+      position: relative;
+      width: 39px;
+      height: 22px;
+      padding: 3px;
+      border: 1.5px solid rgba(255,255,255,.55);
+      border-radius: 6px;
+      background: rgba(0,0,0,.15);
+    }
+    .battery-symbol::after {
+      position: absolute;
+      top: 6px;
+      right: -4px;
+      width: 3px;
+      height: 8px;
+      border-radius: 0 2px 2px 0;
+      background: rgba(255,255,255,.55);
+      content: "";
+    }
+    .battery-fill {
+      width: 84%;
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, #cf515d, #ff8588);
+      box-shadow: 0 0 10px rgba(241,107,112,.24);
+      transition: width .3s ease;
+    }
+    .battery-percent { display: flex; align-items: flex-start; gap: 2px; }
+    .battery-percent strong { font-size: 34px; line-height: .95; font-weight: 750; letter-spacing: -2px; }
+    .battery-percent span { margin-top: 2px; color: #ff9296; font-size: 13px; }
+    .battery-caption { margin-top: 6px; color: var(--muted); font-size: 8px; }
+    .battery-track { height: 4px; margin-top: 13px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.08); }
+    .battery-track-fill { width: 84%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c94e59, #ff8588); }
+    .battery-foot { display: flex; justify-content: space-between; margin-top: 8px; color: #858691; font-size: 8px; }
+
+    /* Clipboard */
+    .clipboard-card { padding-bottom: 11px; }
+    .clipboard-head { display: flex; align-items: center; justify-content: space-between; }
+    .clipboard-label { display: flex; align-items: center; gap: 7px; color: #ededf0; font-size: 10px; font-weight: 700; }
+    .mini-icon {
+      display: grid;
+      place-items: center;
+      width: 24px;
+      height: 24px;
+      border: 1px solid rgba(241,107,112,.17);
+      border-radius: 8px;
+      color: #ff9296;
+      background: var(--red-soft);
+      font-size: 12px;
+    }
+    .sync-label { color: var(--green); font-size: 8px; }
+    .clipboard-preview {
+      display: -webkit-box;
+      max-height: 48px;
+      margin-top: 10px;
+      overflow: hidden;
+      color: #b9bac2;
+      font-size: 9px;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+    }
+    .clipboard-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; }
+    .clipboard-time { color: #777984; font-size: 8px; }
+    .copy-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      border: 1px solid rgba(241,107,112,.23);
+      border-radius: 9px;
+      color: #ffb0b2;
+      background: rgba(241,107,112,.10);
+      font-size: 8px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .copy-button:hover { background: rgba(241,107,112,.18); }
+    .copy-button:active { transform: scale(.97); }
+
+    /* Calls */
+    .calls-card { padding-bottom: 5px; }
+    .calls-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .calls-title-wrap { display: flex; align-items: center; gap: 7px; }
+    .calls-title { color: #ededf0; font-size: 10px; font-weight: 700; }
+    .call-count { padding: 3px 6px; border-radius: 10px; color: #ff9a9e; background: var(--red-soft); font-size: 8px; }
+    .call-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.055); }
+    .avatar {
+      display: grid;
+      flex: 0 0 auto;
+      place-items: center;
+      width: 31px;
+      height: 31px;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 11px;
+      color: #e7b9ba;
+      background: rgba(241,107,112,.10);
+      font-size: 10px;
+      font-weight: 750;
+    }
+    .call-details { flex: 1; min-width: 0; }
+    .caller-name { overflow: hidden; color: #e9e9ed; font-size: 9px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .caller-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #858691; font-size: 8px; }
+    .call-type { display: inline-flex; align-items: center; gap: 4px; }
+    .call-type.incoming { color: #8bd8ad; }
+    .call-type.missed { color: #f18b90; }
+    .call-time { flex: 0 0 auto; color: #777984; font-size: 8px; }
+
+    .empty-state { padding: 13px 4px; color: #858691; text-align: center; font-size: 9px; line-height: 1.6; }
+    .footer {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 2px 0;
+      border-top: 1px solid rgba(255,255,255,.075);
+      color: #777984;
+      font-size: 8px;
+    }
+    .footer-device { display: flex; align-items: center; gap: 6px; }
+    .footer-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+
+    .toast {
+      position: absolute;
+      z-index: 20;
+      right: 16px;
+      bottom: 50px;
+      padding: 9px 12px;
+      border: 1px solid rgba(119,215,170,.2);
+      border-radius: 10px;
+      color: #b9f0d2;
+      background: rgba(25,45,37,.96);
+      box-shadow: 0 8px 24px rgba(0,0,0,.25);
+      font-size: 9px;
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-height: 500px) {
+      .widget-container { padding: 13px; }
+      .topbar { padding-bottom: 9px; }
+      .card { margin-bottom: 8px; padding: 10px; }
+      .battery-main { margin-top: 9px; }
+      .battery-track { margin-top: 9px; }
     }
   </style>
 </head>
 
 <body>
-
   <div class="widget-container drag-region">
 
+    <!-- QR pairing screen: keep these IDs for the existing Electron pairing script. -->
     <div class="pair-screen" id="pairScreen">
-
       <div class="pair-icon">ϟ</div>
-
       <div class="pair-title">Connect your phone</div>
-
       <p class="pair-description">
         Scan this QR code with your AXU mobile app
         to connect your phone to this desktop.
       </p>
-
-      <div class="qr-frame">
-        <div id="qrcode"></div>
-      </div>
-
-      <div class="pair-instruction">
-        Scan to pair your device
-      </div>
-
-      <div class="pair-hint">
-        Keep your phone nearby while connecting
-      </div>
-
-      <button class="pair-button" id="nextButton">
-        Next <span>→</span>
-      </button>
-
+      <div class="qr-frame"><div id="qrcode"></div></div>
+      <div class="pair-instruction">Scan to pair your device</div>
+      <div class="pair-hint">Keep your phone nearby while connecting</div>
+      <button class="pair-button no-drag" id="nextButton">Next <span>→</span></button>
     </div>
 
-
-    <div class="dashboard hidden" id="dashboard">
-
-      <header>
-
+    <!-- Dashboard -->
+    <main class="dashboard hidden" id="dashboard">
+      <header class="topbar">
         <div class="brand">
-
           <div class="brand-logo">ϟ</div>
-
           <div>
-            <div class="brand-name">
-              AX<span>U</span>
-            </div>
-
-            <div class="version">
-              DESKTOP COMPANION
-            </div>
+            <div class="brand-name">AX<span>U</span></div>
+            <div class="version">DESKTOP COMPANION</div>
           </div>
-
         </div>
-
-        <div class="live">
-          <span></span>
-          LIVE
-        </div>
-
+        <div class="live"><span class="live-dot"></span><span id="connectionLabel">CONNECTED</span></div>
       </header>
 
+      <div class="dashboard-scroll no-drag">
 
-      <section class="main-content no-drag">
-
-        <div class="device-label">
-          PHONE BATTERY
-        </div>
-
-        <div class="battery-wrapper">
-
-          <div class="battery-glow"></div>
-
-          <div class="battery">
-
-            <div class="battery-cap"></div>
-
-            <div class="battery-fill"></div>
-
+        <!-- BATTERY -->
+        <section>
+          <div class="section-heading">
+            <div class="section-title">Your phone</div>
+            <div class="section-meta" id="batteryUpdated">LIVE BATTERY</div>
           </div>
 
-        </div>
+          <div class="card battery-card">
+            <div class="battery-top">
+              <div>
+                <div class="device-name" id="phoneName">Connected phone</div>
+                <div class="device-subtitle">Battery status</div>
+              </div>
+              <div class="battery-state" id="chargingStatus">Discharging</div>
+            </div>
 
-        <div class="percentage">
-          <h1>84</h1>
-          <span>%</span>
-        </div>
+            <div class="battery-main">
+              <div class="battery-symbol" aria-hidden="true"><div class="battery-fill" id="batteryIconFill"></div></div>
+              <div>
+                <div class="battery-percent">
+                  <strong id="batteryValue">84</strong><span>%</span>
+                </div>
+                <div class="battery-caption" id="batteryCaption">Good battery level</div>
+              </div>
+            </div>
 
-        <p class="battery-caption">
-          Your device is looking healthy
-        </p>
+            <div class="battery-track"><div class="battery-track-fill" id="batteryProgress"></div></div>
+            <div class="battery-foot">
+              <span id="batteryStateDetail">On battery</span>
+              <span id="batteryLastSync">Updated just now</span>
+            </div>
+          </div>
+        </section>
 
-        <div class="charging-status">
-          <span class="dot"></span>
-          Discharging
-        </div>
-
-      </section>
-
-
-      <footer class="no-drag">
-
-        <div class="device-info">
-
-          <div class="device-icon">⌘</div>
-
-          <div class="device-details">
-            <strong>Ubuntu Desktop</strong>
-            <p>Desktop companion</p>
+        <!-- CLIPBOARD -->
+        <section>
+          <div class="section-heading">
+            <div class="section-title">Clipboard</div>
+            <div class="section-meta">PHONE ↔ DESKTOP</div>
           </div>
 
-          <div class="connection">
-            <span>●</span>
-            Connected
+          <div class="card clipboard-card">
+            <div class="clipboard-head">
+              <div class="clipboard-label"><span class="mini-icon">▤</span> Latest copied text</div>
+              <span class="sync-label" id="clipboardSync">● Synced</span>
+            </div>
+
+            <div class="clipboard-preview" id="clipboardText">
+              Your copied text will appear here when clipboard sync is connected.
+            </div>
+
+            <div class="clipboard-actions">
+              <span class="clipboard-time" id="clipboardTime">Waiting for clipboard</span>
+              <button class="copy-button" id="copyClipboardButton" type="button">
+                <span>▢</span> Copy text
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- CALL HISTORY -->
+        <section>
+          <div class="section-heading">
+            <div class="section-title">Calls</div>
+            <div class="section-meta">RECENT ACTIVITY</div>
           </div>
 
-        </div>
+          <div class="card calls-card">
+            <div class="calls-head">
+              <div class="calls-title-wrap">
+                <span class="mini-icon">⌕</span>
+                <span class="calls-title">Recent calls</span>
+              </div>
+              <span class="call-count" id="callCount">0 calls</span>
+            </div>
 
+            <div id="callsList">
+              <div class="empty-state">
+                Your incoming and missed calls will appear here once call notifications are connected.
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
 
+      <footer class="footer">
+        <div class="footer-device"><span class="footer-dot"></span><span id="deviceFooter">Phone connected to Ubuntu</span></div>
+        <span>AXU · DESKTOP</span>
       </footer>
+    </main>
 
-    </div>
-
+    <div class="toast" id="toast" role="status" aria-live="polite">Copied to clipboard</div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="./src/index.js"></script>
 
+  <script>
+    (() => {
+      const $ = (id) => document.getElementById(id);
+      let latestClipboardText = "";
+
+      function showToast(message) {
+        const toast = $("toast");
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.add("show");
+        clearTimeout(showToast.timer);
+        showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
+      }
+
+      window.AXU = window.AXU || {};
+
+      window.AXU.setClipboardText = (text, updatedAt = "Just now") => {
+        latestClipboardText = String(text ?? "");
+        $("clipboardText").textContent = latestClipboardText || "Clipboard is empty.";
+        $("clipboardTime").textContent = latestClipboardText ? `Updated ${updatedAt}` : "Clipboard is empty";
+        $("clipboardSync").textContent = "● Synced";
+      };
+
+      window.AXU.setBattery = ({ level, charging, phoneName } = {}) => {
+        if (Number.isFinite(Number(level))) {
+          const value = Math.max(0, Math.min(100, Math.round(Number(level))));
+          $("batteryValue").textContent = value;
+          $("batteryProgress").style.width = `${value}%`;
+          $("batteryIconFill").style.width = `${value}%`;
+          $("batteryCaption").textContent = value <= 20 ? "Battery running low" : value >= 80 ? "Good battery level" : "Battery level";
+        }
+        if (typeof charging === "boolean") {
+          $("chargingStatus").textContent = charging ? "Charging" : "Discharging";
+          $("batteryStateDetail").textContent = charging ? "Power connected" : "On battery";
+        }
+        if (phoneName) $("phoneName").textContent = String(phoneName);
+        $("batteryLastSync").textContent = "Updated just now";
+      };
+
+      window.AXU.setCalls = (calls = []) => {
+        const list = $("callsList");
+        const safeCalls = Array.isArray(calls) ? calls.slice(0, 8) : [];
+        $("callCount").textContent = `${safeCalls.length} ${safeCalls.length === 1 ? "call" : "calls"}`;
+
+        if (!safeCalls.length) {
+          list.innerHTML = '<div class="empty-state">No recent calls to show.</div>';
+          return;
+        }
+
+        list.replaceChildren();
+        safeCalls.forEach((call) => {
+          const missed = String(call.type || "").toLowerCase() === "missed";
+          const name = String(call.name || call.number || "Unknown caller");
+          const number = String(call.number || "");
+          const row = document.createElement("div");
+          row.className = "call-row";
+
+          const avatar = document.createElement("div");
+          avatar.className = "avatar";
+          avatar.textContent = name.trim().charAt(0).toUpperCase() || "?";
+
+          const details = document.createElement("div");
+          details.className = "call-details";
+
+          const caller = document.createElement("div");
+          caller.className = "caller-name";
+          caller.textContent = name;
+
+          const meta = document.createElement("div");
+          meta.className = "caller-meta";
+
+          const type = document.createElement("span");
+          type.className = `call-type ${missed ? "missed" : "incoming"}`;
+          type.textContent = missed ? "↙ Missed call" : "↗ Incoming call";
+          meta.appendChild(type);
+
+          if (number && number !== name) {
+            const separator = document.createElement("span");
+            separator.textContent = "·";
+            const phone = document.createElement("span");
+            phone.textContent = number;
+            meta.append(separator, phone);
+          }
+
+          details.append(caller, meta);
+
+          const time = document.createElement("span");
+          time.className = "call-time";
+          time.textContent = String(call.time || "");
+
+          row.append(avatar, details, time);
+          list.appendChild(row);
+        });
+      };
+
+      $("copyClipboardButton")?.addEventListener("click", async () => {
+        if (!latestClipboardText) {
+          showToast("Nothing to copy yet");
+          return;
+        }
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(latestClipboardText);
+          } else {
+            const area = document.createElement("textarea");
+            area.value = latestClipboardText;
+            area.style.position = "fixed";
+            area.style.opacity = "0";
+            document.body.appendChild(area);
+            area.select();
+            const copied = document.execCommand("copy");
+            area.remove();
+            if (!copied) throw new Error("Copy failed");
+          }
+          showToast("Copied to desktop clipboard");
+        } catch (error) {
+          console.error("AXU clipboard copy failed:", error);
+          showToast("Could not copy text");
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
