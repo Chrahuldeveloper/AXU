@@ -1,7 +1,15 @@
 
-import { Text, View, Pressable } from 'react-native';
-import * as Battery from 'expo-battery';
 import { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  ScrollView,
+  Text,
+  View,
+  Pressable,
+} from 'react-native';
+
+import * as Battery from 'expo-battery';
+import * as Clipboard from 'expo-clipboard';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as TaskManager from 'expo-task-manager';
@@ -9,111 +17,148 @@ import * as BackgroundTask from 'expo-background-task';
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
-const supabase = createClient(supabaseUrl, supabaseAnonKey)
+const supabase = createClient(
+  process.env.EXPO_PUBLIC_SUPABASE_URL!,
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!
+);
 
 const BACKGROUND_TASK_NAME = 'SAVE_BATTERY_INFO';
 
+const BG = '#070A0F';
+const CARD = '#0D131B';
+const BORDER = '#202B38';
+const RED = '#F04444';
+const MUTED = '#8190A3';
+const WHITE = '#F5F7FA';
+
 TaskManager.defineTask(BACKGROUND_TASK_NAME, async () => {
   try {
-    const widgetId = await AsyncStorage.getItem("widget-id")
+    const widgetId = await AsyncStorage.getItem('widget-id');
 
     if (!widgetId) {
-      console.log('No widget ID found');
-      return BackgroundTask.BackgroundTaskResult.Failed;
-
-    }
-
-    const batteryLevel = await Battery.getBatteryLevelAsync();
-
-    if (batteryLevel < 0) {
       return BackgroundTask.BackgroundTaskResult.Failed;
     }
 
-    const batteryPercentage = Math.round(batteryLevel * 100);
+    const level = await Battery.getBatteryLevelAsync();
 
-    const { data: existingRow, error: selectError } = await supabase
+    if (level < 0) {
+      return BackgroundTask.BackgroundTaskResult.Failed;
+    }
+
+    const { error } = await supabase
       .from('info')
-      .select('id')
-      .eq('widget-id', widgetId)
-      .maybeSingle();
-
-    if(selectError){
-      return selectError
-    }  
-
-    if (existingRow) {
-      const { error } = await supabase
-        .from('info')
-        .update({
-          battery: batteryPercentage,
-        })
-        .eq('id', existingRow.id);
-
-      if (error) throw error;
-
-    } else {
-      const { error } = await supabase
-        .from('info')
-        .insert({
+      .upsert(
+        {
           'widget-id': widgetId,
-          battery: batteryPercentage,
-        });
+          battery: Math.round(level * 100),
+        },
+        { onConflict: 'widget-id' }
+      );
 
-      if (error) throw error;
-    }
-
-    console.log('Battery saved:', batteryPercentage);
+    if (error) throw error;
 
     return BackgroundTask.BackgroundTaskResult.Success;
-
   } catch (error) {
-    console.error('Failed to execute the background task:', error);
+    console.error('Background sync failed:', error);
     return BackgroundTask.BackgroundTaskResult.Failed;
   }
 });
 
-async function registerBackgroundTaskAsync() {
+async function registerBackgroundTask() {
+  const registered = await TaskManager.isTaskRegisteredAsync(
+    BACKGROUND_TASK_NAME
+  );
 
-  const isRegistered = await TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK_NAME)
-  if(!isRegistered){
-    console.log('Background task registered!');
-    return BackgroundTask.registerTaskAsync(BACKGROUND_TASK_NAME, {
-      minimumInterval: 10
+  if (!registered) {
+    await BackgroundTask.registerTaskAsync(BACKGROUND_TASK_NAME, {
+      minimumInterval: 15,
     });
   }
+}
 
+function Panel({ children, style = {} }: any) {
+  return (
+    <View
+      style={{
+        backgroundColor: CARD,
+        borderWidth: 1,
+        borderColor: BORDER,
+        borderRadius: 22,
+        padding: 17,
+        ...style,
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+function Heading({ title, subtitle }: any) {
+  return (
+    <View style={{ marginBottom: 13 }}>
+      <Text style={{ color: WHITE, fontSize: 16, fontWeight: '700' }}>
+        {title}
+      </Text>
+      {!!subtitle && (
+        <Text style={{ color: MUTED, fontSize: 12, marginTop: 4 }}>
+          {subtitle}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+function ActionButton({ title, onPress, secondary = false }: any) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={{
+        flex: 1,
+        minHeight: 46,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: secondary ? '#151E29' : RED,
+        borderWidth: secondary ? 1 : 0,
+        borderColor: BORDER,
+        paddingHorizontal: 10,
+      }}
+    >
+      <Text style={{ color: WHITE, fontWeight: '700', fontSize: 12 }}>
+        {title}
+      </Text>
+    </Pressable>
+  );
 }
 
 export const Home = () => {
-
-
   const [isSetupComplete, setIsSetupComplete] = useState(false);
   const [isChecking, setIsChecking] = useState(true);
-
   const [permission, requestPermission] = useCameraPermissions();
+
   const scannedRef = useRef(false);
 
   const battery = Battery.usePowerState();
 
-  const isLowBattery =
-    battery.batteryLevel != null &&
-    battery.batteryLevel * 100 < 20;
+  const [clipboardText, setClipboardText] = useState('');
+  const [clipboardTime, setClipboardTime] = useState('');
+  const [readingClipboard, setReadingClipboard] = useState(false);
 
-  const neonColor = isLowBattery ? '#ff3030' : '#28b4e9';
-  const borderColor = isLowBattery ? '#ff3030' : '#159acb';
+  const batteryPercentage =
+    battery.batteryLevel != null && battery.batteryLevel >= 0
+      ? Math.round(battery.batteryLevel * 100)
+      : null;
+
+  const isCharging =
+    battery.batteryState === Battery.BatteryState.CHARGING;
 
   useEffect(() => {
     const checkSetup = async () => {
       try {
         const scanned = await AsyncStorage.getItem('scanned');
-
-        if (scanned === 'true') {
-          setIsSetupComplete(true);
-        }
+        setIsSetupComplete(scanned === 'true');
       } catch (error) {
-        console.log('Storage error:', error);
+        console.log(error);
       } finally {
         setIsChecking(false);
       }
@@ -123,274 +168,544 @@ export const Home = () => {
   }, []);
 
   useEffect(() => {
-    registerBackgroundTaskAsync()
-  }, [])
+    registerBackgroundTask().catch(console.log);
+  }, []);
 
-
-
-  const handleBarcodeScanned = async ({ data }: any) => {
+  const handleBarcodeScanned = async ({ data }: { data: string }) => {
     if (scannedRef.current) return;
 
     scannedRef.current = true;
 
-    console.log('QR Content:', data);
-
     try {
-      await AsyncStorage.setItem('widget-id', data);
-      await AsyncStorage.setItem('scanned', 'true');
-
-      const currentBattery = Math.round(battery.batteryLevel * 100)
-      
-      const { error } = await supabase
-        .from('info')
-        .upsert(
-          {
-            'widget-id': data,
-            battery: currentBattery,
-          },
-          {
-            onConflict: 'widget-id',
-          }
-        );
+      const { error } = await supabase.from('info').upsert(
+        {
+          'widget-id': data,
+          battery: batteryPercentage ?? 0,
+        },
+        { onConflict: 'widget-id' }
+      );
 
       if (error) throw error;
+
+      await AsyncStorage.setItem('widget-id', data);
+      await AsyncStorage.setItem('scanned', 'true');
 
       setIsSetupComplete(true);
     } catch (error) {
       scannedRef.current = false;
-      console.log('Failed to save scan:', error);
+      console.log('Pairing error:', error);
+
+      Alert.alert(
+        'Pairing failed',
+        'Could not connect to your desktop. Please try again.'
+      );
     }
   };
 
+  // Read phone clipboard
+  const readClipboard = async () => {
+    try {
+      setReadingClipboard(true);
+
+      const text = await Clipboard.getStringAsync();
+
+      setClipboardText(text);
+      setClipboardTime('Read just now');
+    } catch {
+      Alert.alert('Error', 'Could not read your clipboard.');
+    } finally {
+      setReadingClipboard(false);
+    }
+  };
+
+  const copyToPhone = async () => {
+    if (!clipboardText.trim()) {
+      Alert.alert('Empty clipboard', 'There is no text to copy.');
+      return;
+    }
+
+    await Clipboard.setStringAsync(clipboardText);
+
+    Alert.alert('Copied', 'Text copied to your phone clipboard.');
+  };
+
+  const disconnectDesktop = () => {
+    Alert.alert(
+      'Disconnect desktop?',
+      'You will need to scan the QR code again to reconnect.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Disconnect',
+          style: 'destructive',
+          onPress: async () => {
+            await AsyncStorage.multiRemove([
+              'widget-id',
+              'scanned',
+            ]);
+
+            scannedRef.current = false;
+            setIsSetupComplete(false);
+          },
+        },
+      ]
+    );
+  };
+
   if (isChecking) {
-    return <View className="flex-1 bg-[#05070a]" />;
+    return <View style={{ flex: 1, backgroundColor: BG }} />;
+  }
+
+  if (!isSetupComplete && !permission?.granted) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: BG,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 30,
+        }}
+      >
+        <Text style={{ color: WHITE, fontSize: 24, fontWeight: '800' }}>
+          Camera permission
+        </Text>
+
+        <Text
+          style={{
+            color: MUTED,
+            textAlign: 'center',
+            marginVertical: 20,
+            lineHeight: 21,
+          }}
+        >
+          Allow camera access to scan the QR code displayed on your Ubuntu
+          desktop.
+        </Text>
+
+        <ActionButton title="Allow camera" onPress={requestPermission} />
+      </View>
+    );
   }
 
   if (!isSetupComplete) {
-    if (!permission?.granted) {
-      return (
-        <View className="flex-1 items-center justify-center bg-[#05070a] px-8">
-          <Text className="mb-4 text-xl font-bold text-white">
-            Camera Permission
-          </Text>
-
-          <Text className="mb-6 text-center text-sm text-[#8293a8]">
-            Allow camera access to scan your desktop QR code.
-          </Text>
-
-          <Pressable
-            onPress={requestPermission}
-            className="rounded-2xl px-8 py-4"
-            style={{ backgroundColor: neonColor }}
-          >
-            <Text className="font-bold text-[#05070a]">
-              Allow Camera
-            </Text>
-          </Pressable>
-        </View>
-      );
-    }
-
     return (
-      <View className="flex-1 bg-[#05070a]">
+      <View style={{ flex: 1, backgroundColor: BG }}>
         <CameraView
           style={{ flex: 1 }}
           facing="back"
-          barcodeScannerSettings={{
-            barcodeTypes: ['qr'],
-          }}
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
           onBarcodeScanned={handleBarcodeScanned}
         />
 
-        <View className="absolute inset-0 items-center justify-center">
-          <Text className="mb-3 text-2xl font-bold text-white">
-            ChargeSync
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Text style={{ color: WHITE, fontSize: 30, fontWeight: '900' }}>
+            AXU
           </Text>
 
-          <Text className="mb-10 text-sm text-[#dce5f1]">
-            Scan your desktop QR code
+          <Text style={{ color: '#C2CBD6', marginTop: 8, marginBottom: 35 }}>
+            Your phone × Ubuntu
           </Text>
 
           <View
-            className="h-[250px] w-[250px] rounded-3xl border-[3px]"
-            style={{ borderColor: neonColor }}
+            style={{
+              width: 255,
+              height: 255,
+              borderWidth: 2,
+              borderColor: RED,
+              borderRadius: 28,
+            }}
           />
 
-          <Text className="mt-8 text-sm text-white">
-            Position the QR code inside the frame
+          <Text style={{ color: WHITE, marginTop: 28, fontSize: 13 }}>
+            Scan your desktop QR code
           </Text>
         </View>
       </View>
     );
   }
 
-  const isCharging =
-    battery.batteryState === Battery.BatteryState.CHARGING;
-
   return (
-    <View className="flex-1 bg-[#05070a] px-6 pt-7 pb-6">
-
-      <View className="flex-row items-center justify-between border-b border-[#1c222b] pb-5">
-        <View className="flex-row items-center gap-3">
-          <View className="h-9 w-9 items-center justify-center rounded-full bg-[#101e28]">
-            <Text className="text-xl" style={{ color: neonColor }}>
-              ▣
+    <ScrollView
+      style={{ flex: 1, backgroundColor: BG }}
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingTop: 22,
+        paddingBottom: 40,
+      }}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* HEADER */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 25,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11 }}>
+          <View
+            style={{
+              width: 42,
+              height: 42,
+              borderRadius: 14,
+              backgroundColor: '#291416',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: RED, fontSize: 23, fontWeight: '900' }}>
+              A
             </Text>
           </View>
 
-          <Text className="text-base font-bold text-white">
-            ChargeSync
-          </Text>
+          <View>
+            <Text style={{ color: WHITE, fontSize: 19, fontWeight: '800' }}>
+              AXU
+            </Text>
+            <Text style={{ color: MUTED, fontSize: 11 }}>
+              Phone × Ubuntu
+            </Text>
+          </View>
         </View>
 
-        <View className="flex-row items-center gap-2">
-          <View className="h-2 w-2 rounded-full bg-[#22c995]" />
-          <Text className="text-xs text-[#8293a8]">
-            Sync active
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 7,
+            backgroundColor: '#102019',
+            borderRadius: 20,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+          }}
+        >
+          <View
+            style={{
+              width: 7,
+              height: 7,
+              borderRadius: 5,
+              backgroundColor: '#35D39A',
+            }}
+          />
+          <Text style={{ color: '#A9D9C4', fontSize: 11 }}>
+            Connected
           </Text>
         </View>
       </View>
 
-      <View className="flex-1 items-center mt-7 justify-center">
+      <Panel style={{ padding: 20 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View>
+            <Text style={{ color: MUTED, fontSize: 11 }}>
+              YOUR PHONE
+            </Text>
+            <Text
+              style={{
+                color: WHITE,
+                fontSize: 17,
+                fontWeight: '700',
+                marginTop: 5,
+              }}
+            >
+              Battery status
+            </Text>
+          </View>
 
-        <View className="relative items-center justify-center">
+          <Text style={{ color: RED, fontSize: 11, fontWeight: '700' }}>
+            {isCharging ? 'CHARGING' : 'LIVE'}
+          </Text>
+        </View>
 
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingVertical: 25,
+          }}
+        >
           <View
-            className="absolute h-[280px] w-[280px] rounded-full"
             style={{
-              backgroundColor: neonColor,
-              opacity: 0.10,
-              shadowColor: neonColor,
-              shadowOpacity: 1,
-              shadowRadius: 100,
-              shadowOffset: { width: 0, height: 0 },
-            }}
-          />
-
-          <View
-            className="absolute h-[210px] w-[210px] rounded-full"
-            style={{
-              backgroundColor: neonColor,
-              opacity: 0.12,
-              shadowColor: neonColor,
-              shadowOpacity: 1,
-              shadowRadius: 65,
-              shadowOffset: { width: 0, height: 0 },
-            }}
-          />
-
-          <View
-            className="absolute h-[150px] w-[150px] rounded-full"
-            style={{
-              backgroundColor: neonColor,
-              opacity: 0.12,
-              shadowColor: neonColor,
-              shadowOpacity: 1,
-              shadowRadius: 40,
-              shadowOffset: { width: 0, height: 0 },
-            }}
-          />
-
-          <View
-            className="h-[174px] w-[112px] items-center justify-center rounded-[25px] border-2 bg-[#101820]"
-            style={{
-              borderColor,
-              shadowColor: neonColor,
-              shadowOpacity: 0.75,
-              shadowRadius: 25,
-              shadowOffset: { width: 0, height: 0 },
-              elevation: 15,
+              width: 76,
+              height: 126,
+              borderRadius: 19,
+              borderWidth: 2,
+              borderColor: RED,
+              padding: 6,
+              justifyContent: 'flex-end',
+              marginRight: 22,
             }}
           >
             <View
-              className="absolute -top-[2px] h-[3px] w-9 rounded-full"
-              style={{ backgroundColor: neonColor }}
+              style={{
+                height: `${batteryPercentage ?? 0}%`,
+                minHeight: batteryPercentage ? 4 : 0,
+                backgroundColor: RED,
+                borderRadius: 11,
+              }}
             />
+          </View>
 
-            <View
-              className="absolute bottom-[6px] left-[6px] right-[6px] h-[84%] overflow-hidden rounded-[17px]"
-              style={{ backgroundColor: neonColor }}
-            >
-              <View className="absolute inset-0 bg-white/10" />
-              <View className="absolute left-0 top-0 h-full w-2 bg-white/10" />
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+              <Text
+                style={{
+                  color: WHITE,
+                  fontSize: 58,
+                  fontWeight: '700',
+                  letterSpacing: -3,
+                }}
+              >
+                {batteryPercentage ?? '--'}
+              </Text>
+
+              <Text
+                style={{
+                  color: RED,
+                  fontSize: 23,
+                  marginTop: 12,
+                }}
+              >
+                %
+              </Text>
             </View>
+
+            <Text style={{ color: MUTED, fontSize: 12 }}>
+              {isCharging ? 'Charging now' : 'On battery'}
+            </Text>
           </View>
         </View>
 
-        <View className="mt-9 items-center">
-          <Text className="text-sm text-[#899bb0]">
-            Phone battery
-          </Text>
+        <View
+          style={{
+            height: 6,
+            borderRadius: 5,
+            backgroundColor: '#202A36',
+            overflow: 'hidden',
+          }}
+        >
+          <View
+            style={{
+              width: `${batteryPercentage ?? 0}%`,
+              height: 6,
+              backgroundColor: RED,
+            }}
+          />
+        </View>
 
-          <View className="mt-1 flex-row items-start">
-            <Text className="text-[56px] font-semibold leading-[64px] text-[#f0f3f8]">
-              {battery.batteryLevel != null
-                ? Math.round(battery.batteryLevel * 100)
-                : '--'}
+        <Text style={{ color: MUTED, fontSize: 11, marginTop: 10 }}>
+          Battery information from your phone
+        </Text>
+      </Panel>
+
+      <View style={{ marginTop: 25 }}>
+        <Heading
+          title="Universal clipboard"
+          subtitle="Move text between your phone and Ubuntu"
+        />
+
+        <Panel>
+          <View
+            style={{
+              flexDirection: 'row',
+              justifyContent: 'space-between',
+              marginBottom: 13,
+            }}
+          >
+            <Text style={{ color: WHITE, fontWeight: '700', fontSize: 13 }}>
+              Phone clipboard
             </Text>
 
-            <Text
-              className="mt-3 text-2xl font-medium"
-              style={{ color: neonColor }}
-            >
-              %
+            <Text style={{ color: MUTED, fontSize: 10 }}>
+              {clipboardTime || 'Not checked'}
             </Text>
           </View>
 
-          <View className="mt-3 flex-row items-center gap-2 rounded-full border border-[#202832] bg-[#0b1016] px-4 py-2">
-            <View
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ backgroundColor: neonColor }}
+          <View
+            style={{
+              minHeight: 90,
+              backgroundColor: '#080D13',
+              borderRadius: 14,
+              borderWidth: 1,
+              borderColor: BORDER,
+              padding: 13,
+              justifyContent: 'center',
+            }}
+          >
+            <Text
+              numberOfLines={4}
+              style={{
+                color: clipboardText ? WHITE : '#66768A',
+                fontSize: 12,
+                lineHeight: 19,
+              }}
+            >
+              {clipboardText ||
+                'Your copied text will appear here when you read your clipboard.'}
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 10, marginTop: 13 }}>
+            <ActionButton
+              title={readingClipboard ? 'Reading...' : 'Read clipboard'}
+              onPress={readClipboard}
+              secondary
             />
 
-            <Text className="text-xs font-medium text-[#d5deeb]">
-              {isCharging ? 'Charging' : 'Discharging'}
-            </Text>
+            <ActionButton
+              title="Copy on phone"
+              onPress={copyToPhone}
+            />
           </View>
-        </View>
+
+          <Text
+            style={{
+              color: MUTED,
+              fontSize: 10,
+              lineHeight: 16,
+              marginTop: 12,
+            }}
+          >
+            Clipboard access happens when you tap Read clipboard. Automatic
+            phone-to-desktop syncing needs a shared backend channel.
+          </Text>
+        </Panel>
       </View>
 
-      <View className="border-t border-[#1c222b] pt-6">
+      <View style={{ marginTop: 25 }}>
+        <Heading
+          title="Call activity"
+          subtitle="Incoming and missed calls from your phone"
+        />
 
-        <View className="flex-row items-center justify-between">
-          <View className="flex-row items-center gap-4">
-            <View className="h-11 w-11 items-center justify-center rounded-2xl bg-[#111820]">
-              <Text className="text-2xl text-[#cbd5e1]">▣</Text>
+        <Panel>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View
+              style={{
+                width: 43,
+                height: 43,
+                borderRadius: 14,
+                backgroundColor: '#171D27',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: WHITE, fontSize: 20 }}>☎</Text>
             </View>
 
-            <View>
-              <Text className="text-sm font-semibold text-white">
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ color: WHITE, fontSize: 13, fontWeight: '700' }}>
+                Call notifications
+              </Text>
+
+              <Text style={{ color: MUTED, fontSize: 11, marginTop: 4 }}>
+                Incoming and missed call alerts
+              </Text>
+            </View>
+
+            <Text style={{ color: '#E6B66A', fontSize: 10 }}>
+              SETUP NEEDED
+            </Text>
+          </View>
+
+          <View
+            style={{
+              height: 1,
+              backgroundColor: BORDER,
+              marginVertical: 16,
+            }}
+          />
+
+          <Text style={{ color: MUTED, fontSize: 12, lineHeight: 19 }}>
+            Call activity will appear here once Android call detection is
+            connected.
+          </Text>
+
+          <View
+            style={{
+              marginTop: 14,
+              borderRadius: 13,
+              backgroundColor: '#080D13',
+              padding: 14,
+            }}
+          >
+            <Text style={{ color: '#68798D', fontSize: 11 }}>
+              No call events received yet
+            </Text>
+          </View>
+        </Panel>
+      </View>
+
+      <View style={{ marginTop: 25 }}>
+        <Heading title="Your devices" />
+
+        <Panel>
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View
+              style={{
+                width: 43,
+                height: 43,
+                borderRadius: 14,
+                backgroundColor: '#171D27',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: WHITE, fontSize: 20 }}>▣</Text>
+            </View>
+
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={{ color: WHITE, fontSize: 13, fontWeight: '700' }}>
                 Linux desktop
               </Text>
 
-              <Text className="mt-1 text-xs text-[#8192a8]">
-                Connected and sharing
+              <Text style={{ color: MUTED, fontSize: 11, marginTop: 4 }}>
+                Paired with this phone
               </Text>
             </View>
-          </View>
 
-          <View className="flex-row items-center gap-2">
-            <Text className="text-base font-bold text-[#25bdf4]">
-              ✓
-            </Text>
-
-            <Text className="text-xs text-[#8293a8]">
-              Connected
+            <Text style={{ color: '#35D39A', fontSize: 11 }}>
+              ● Online
             </Text>
           </View>
-        </View>
 
-        <View className="mt-6 h-12 flex-row items-center justify-center gap-3 rounded-2xl bg-[#11161e]">
-          <Text className="text-lg text-[#cbd5e1]">
-            ⌁
-          </Text>
-
-          <Text className="text-sm font-semibold text-[#dce5f1]">
-            Disconnect desktop
-          </Text>
-        </View>
-
+          <View style={{ marginTop: 17 }}>
+            <ActionButton
+              title="Disconnect desktop"
+              onPress={disconnectDesktop}
+              secondary
+            />
+          </View>
+        </Panel>
       </View>
-    </View>
+
+      <Text
+        style={{
+          color: '#4F5D6E',
+          fontSize: 10,
+          textAlign: 'center',
+          marginTop: 28,
+        }}
+      >
+        AXU • Your phone and desktop, connected
+      </Text>
+    </ScrollView>
   );
 };
