@@ -10,16 +10,22 @@
   <style>
     :root {
       color-scheme: dark;
-      --bg: rgba(15, 16, 21, .96);
-      --panel: rgba(255,255,255,.045);
-      --panel-strong: rgba(255,255,255,.065);
-      --line: rgba(255,255,255,.085);
-      --text: #f5f5f7;
-      --muted: #92939d;
-      --soft: #c5c5cc;
-      --red: #f16b70;
-      --red-soft: rgba(241,107,112,.13);
-      --green: #77d7aa;
+
+      --text: #ffffff;
+      --text-2: rgba(255,255,255,.62);
+      --text-3: rgba(255,255,255,.38);
+      --surface: rgba(255,255,255,.055);
+      --line: rgba(255,255,255,.08);
+
+      --green: #34d399;
+      --red: #ff5d6c;
+
+      /* Battery colours, switched by JS */
+      --bat-a: #34d399;
+      --bat-b: #7ae7ff;
+      --bat-glow: rgba(52,211,153,.34);
+
+      --font: "SF Pro Display","SF Pro Text",-apple-system,BlinkMacSystemFont,"Inter","Ubuntu","Cantarell","Segoe UI",sans-serif;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -30,35 +36,56 @@
       overflow: hidden;
       background: transparent;
       color: var(--text);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: var(--font);
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
     }
 
-    button { font: inherit; }
+    button { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
 
+    /* ───────── Window ───────── */
     .widget-container {
       position: relative;
+      isolation: isolate;
       display: flex;
       flex-direction: column;
       width: 100%;
       height: 100vh;
       min-height: 420px;
-      padding: 17px;
+      padding: 22px 20px 18px;
       overflow: hidden;
-      border: 1px solid rgba(255,255,255,.12);
-      border-radius: 26px;
-      background:
-        radial-gradient(circle at 8% 0%, rgba(241,107,112,.10), transparent 34%),
-        radial-gradient(circle at 100% 100%, rgba(255,255,255,.035), transparent 36%),
-        rgba(17,18,23,.94);
-      -webkit-backdrop-filter: blur(35px) saturate(145%);
-      backdrop-filter: blur(35px) saturate(145%);
-      box-shadow: 0 18px 55px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.08);
+      border-radius: 30px;
+      border: 1px solid rgba(255,255,255,.13);
+      background: rgba(18,18,24,.80);
+      -webkit-backdrop-filter: blur(50px) saturate(170%);
+      backdrop-filter: blur(50px) saturate(170%);
+      box-shadow: 0 24px 70px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.2);
+      transition: --bat-glow .6s ease;
     }
+
+    /* The one bold element: a glow that takes the battery's colour */
+    .widget-container::before {
+      position: absolute;
+      z-index: -1;
+      top: -140px;
+      left: -90px;
+      width: 420px;
+      height: 360px;
+      background: radial-gradient(closest-side, var(--bat-glow), transparent);
+      content: "";
+      pointer-events: none;
+    }
+
+    .widget-container.is-mid      { --bat-a: #ffb340; --bat-b: #ffd98a; --bat-glow: rgba(255,179,64,.32); }
+    .widget-container.is-low      { --bat-a: #ff5d6c; --bat-b: #ff9a8a; --bat-glow: rgba(255,93,108,.36); }
+    .widget-container.is-charging { --bat-a: #34d399; --bat-b: #7ae7ff; --bat-glow: rgba(122,231,255,.32); }
 
     .drag-region { -webkit-app-region: drag; }
     .no-drag, button, input, textarea { -webkit-app-region: no-drag; }
+    svg { display: block; }
 
-    /* Pairing screen — QR markup and IDs are retained for src/index.js. */
+    /* ───────── Pairing (IDs kept for src/index.js) ───────── */
     .pair-screen {
       position: absolute;
       z-index: 10;
@@ -67,323 +94,292 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 25px;
+      padding: 28px;
       text-align: center;
-      border-radius: 26px;
+      border-radius: 30px;
       background:
-        radial-gradient(circle at 50% 28%, rgba(241,107,112,.12), transparent 35%),
-        rgba(17,18,23,.98);
-      transition: opacity .35s ease, transform .35s ease;
+        radial-gradient(closest-side at 50% 0%, rgba(255,93,108,.28), transparent),
+        rgba(16,16,22,.94);
+      transition: opacity .4s ease, transform .4s ease;
     }
+    .pair-screen.hidden { opacity: 0; transform: scale(.97); pointer-events: none; }
 
-    .pair-screen.hidden {
-      opacity: 0;
-      transform: scale(.97);
-      pointer-events: none;
-    }
+    .pair-icon { display: none; }
 
-    .pair-icon, .brand-logo {
-      display: grid;
-      place-items: center;
-      color: #ff9a9e;
-      background: linear-gradient(145deg, rgba(241,107,112,.22), rgba(241,107,112,.06));
-      border: 1px solid rgba(241,107,112,.24);
-      box-shadow: 0 0 30px rgba(241,107,112,.10), inset 0 1px 0 rgba(255,255,255,.12);
-    }
-
-    .pair-icon {
-      width: 54px;
-      height: 54px;
-      margin-bottom: 19px;
-      border-radius: 18px;
-      font-size: 28px;
-    }
-
-    .pair-title { font-size: 21px; font-weight: 700; letter-spacing: -.7px; }
+    .pair-title { font-size: 24px; font-weight: 650; letter-spacing: -.6px; }
     .pair-description {
-      max-width: 230px;
-      margin-top: 9px;
-      color: var(--muted);
-      font-size: 11px;
-      line-height: 1.65;
+      max-width: 240px;
+      margin-top: 8px;
+      color: var(--text-2);
+      font-size: 13px;
+      line-height: 1.5;
     }
 
     .qr-frame {
       display: grid;
       place-items: center;
-      width: 184px;
-      height: 184px;
-      margin: 24px 0 17px;
-      padding: 11px;
-      border-radius: 23px;
+      width: 190px;
+      height: 190px;
+      margin: 26px 0 20px;
+      padding: 14px;
+      border-radius: 28px;
       background: #fff;
-      box-shadow: 0 0 35px rgba(241,107,112,.13);
+      box-shadow: 0 20px 50px rgba(0,0,0,.45), 0 0 60px rgba(255,93,108,.18);
     }
-
     #qrcode { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
     #qrcode img, #qrcode canvas { width: 100% !important; height: 100% !important; object-fit: contain; }
-    .pair-instruction { color: #ff9a9e; font-size: 11px; font-weight: 650; }
-    .pair-hint { margin-top: 7px; color: #777984; font-size: 9px; }
+
+    .pair-instruction { display: none; }
+    .pair-hint { color: var(--text-3); font-size: 12px; }
 
     .pair-button {
-      width: 170px;
-      margin-top: 23px;
-      padding: 12px 18px;
-      border: 1px solid rgba(255,255,255,.15);
-      border-radius: 14px;
-      color: white;
-      background: linear-gradient(135deg, #e96a70, #c94e59);
-      box-shadow: 0 7px 22px rgba(213,77,88,.20);
-      font-size: 11px;
-      font-weight: 700;
+      min-width: 140px;
+      margin-top: 22px;
+      padding: 12px 26px;
+      border: 0;
+      border-radius: 999px;
+      color: #111;
+      background: #fff;
+      font-size: 13.5px;
+      font-weight: 650;
       cursor: pointer;
-      transition: transform .2s ease, filter .2s ease;
+      transition: transform .15s ease, opacity .2s ease;
     }
-    .pair-button:hover { filter: brightness(1.08); transform: translateY(-1px); }
-    .pair-button:active { transform: scale(.97); }
+    .pair-button:hover { opacity: .9; }
+    .pair-button:active { transform: scale(.96); }
 
-    /* Dashboard */
+    /* ───────── Dashboard ───────── */
     .dashboard {
-      position: relative;
-      z-index: 1;
       display: flex;
       flex-direction: column;
       width: 100%;
       height: 100%;
       min-height: 0;
-      animation: appear .4s ease;
     }
     .dashboard.hidden { display: none; }
-    @keyframes appear { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
+    .dashboard:not(.hidden) { animation: rise .6s cubic-bezier(.2,.8,.2,1) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
     .topbar {
       display: flex;
       flex: 0 0 auto;
       align-items: center;
       justify-content: space-between;
-      padding: 1px 1px 14px;
     }
-
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-logo { width: 35px; height: 35px; border-radius: 12px; font-size: 20px; }
-    .brand-name { font-size: 14px; font-weight: 800; letter-spacing: -.45px; }
-    .brand-name span { color: var(--red); }
-    .version { margin-top: 3px; color: #777984; font-size: 8px; letter-spacing: 1.05px; }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: 3px; }
+    .brand-logo, .version { display: none; }
 
     .live {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 9px;
-      border: 1px solid rgba(119,215,170,.16);
-      border-radius: 20px;
-      color: #9ce4c0;
-      background: rgba(119,215,170,.07);
-      font-size: 8px;
-      font-weight: 700;
-      letter-spacing: .55px;
+      gap: 7px;
+      color: var(--text-2);
+      font-size: 12px;
+      font-weight: 500;
     }
-    .live-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px rgba(119,215,170,.7); }
+    .live-dot {
+      position: relative;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .live-dot::after {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: var(--green);
+      content: "";
+      animation: ping 2.2s ease-out infinite;
+    }
+    @keyframes ping { from { opacity: .55; transform: scale(1); } to { opacity: 0; transform: scale(3.2); } }
 
     .dashboard-scroll {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
-      padding: 0 1px 7px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(255,255,255,.18) transparent;
+      margin: 0 -6px;
+      padding: 0 6px 6px;
+      scrollbar-width: none;
     }
-    .dashboard-scroll::-webkit-scrollbar { width: 4px; }
-    .dashboard-scroll::-webkit-scrollbar-thumb { border-radius: 8px; background: rgba(255,255,255,.16); }
+    .dashboard-scroll::-webkit-scrollbar { display: none; }
 
-    .section-heading {
+    /* ───────── Hero: battery ───────── */
+    .hero { padding: 26px 4px 28px; }
+
+    .hero-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin: 3px 1px 9px;
+      color: var(--text-2);
+      font-size: 13px;
     }
-    .section-title { color: #e9e9ed; font-size: 10px; font-weight: 750; letter-spacing: .8px; text-transform: uppercase; }
-    .section-meta { color: #777984; font-size: 8px; }
-
-    .card {
-      margin-bottom: 11px;
-      padding: 13px;
-      border: 1px solid var(--line);
-      border-radius: 17px;
-      background: linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.025));
-      box-shadow: inset 0 1px 0 rgba(255,255,255,.035);
-    }
-
-    /* Battery card */
-    .battery-card {
-      position: relative;
-      overflow: hidden;
-      background:
-        radial-gradient(circle at 92% 10%, rgba(241,107,112,.12), transparent 40%),
-        linear-gradient(145deg, rgba(255,255,255,.065), rgba(255,255,255,.025));
-    }
-    .battery-top { display: flex; align-items: center; justify-content: space-between; }
-    .device-name { color: #f0f0f3; font-size: 11px; font-weight: 700; }
-    .device-subtitle { margin-top: 3px; color: var(--muted); font-size: 8px; }
+    .hero-top #phoneName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .battery-state {
-      padding: 5px 8px;
-      border: 1px solid rgba(241,107,112,.18);
-      border-radius: 20px;
-      color: #ff9a9e;
-      background: var(--red-soft);
-      font-size: 8px;
-      font-weight: 650;
+      flex: 0 0 auto;
+      padding: 4px 11px;
+      border-radius: 999px;
+      color: var(--bat-b);
+      background: rgba(255,255,255,.08);
+      font-size: 12px;
+      font-weight: 600;
     }
-    .battery-main { display: flex; align-items: center; gap: 13px; margin-top: 14px; }
-    .battery-symbol {
-      position: relative;
-      width: 39px;
-      height: 22px;
-      padding: 3px;
-      border: 1.5px solid rgba(255,255,255,.55);
+
+    .hero-number { display: flex; align-items: flex-start; margin-top: 10px; }
+    .hero-number strong {
+      font-size: 88px;
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -5px;
+    }
+    .hero-number span {
+      margin: 10px 0 0 4px;
+      color: var(--text-3);
+      font-size: 28px;
+      font-weight: 400;
+    }
+
+    .bar {
+      height: 6px;
+      margin-top: 18px;
+      overflow: hidden;
       border-radius: 6px;
-      background: rgba(0,0,0,.15);
+      background: rgba(255,255,255,.10);
     }
-    .battery-symbol::after {
-      position: absolute;
-      top: 6px;
-      right: -4px;
-      width: 3px;
-      height: 8px;
-      border-radius: 0 2px 2px 0;
-      background: rgba(255,255,255,.55);
-      content: "";
-    }
-    .battery-fill {
+    .bar-fill {
       width: 84%;
       height: 100%;
-      border-radius: 2px;
-      background: linear-gradient(90deg, #cf515d, #ff8588);
-      box-shadow: 0 0 10px rgba(241,107,112,.24);
-      transition: width .3s ease;
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--bat-a), var(--bat-b));
+      box-shadow: 0 0 14px var(--bat-glow);
+      transition: width .7s cubic-bezier(.2,.8,.2,1);
     }
-    .battery-percent { display: flex; align-items: flex-start; gap: 2px; }
-    .battery-percent strong { font-size: 34px; line-height: .95; font-weight: 750; letter-spacing: -2px; }
-    .battery-percent span { margin-top: 2px; color: #ff9296; font-size: 13px; }
-    .battery-caption { margin-top: 6px; color: var(--muted); font-size: 8px; }
-    .battery-track { height: 4px; margin-top: 13px; overflow: hidden; border-radius: 8px; background: rgba(255,255,255,.08); }
-    .battery-track-fill { width: 84%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c94e59, #ff8588); }
-    .battery-foot { display: flex; justify-content: space-between; margin-top: 8px; color: #858691; font-size: 8px; }
 
-    /* Clipboard */
-    .clipboard-card { padding-bottom: 11px; }
-    .clipboard-head { display: flex; align-items: center; justify-content: space-between; }
-    .clipboard-label { display: flex; align-items: center; gap: 7px; color: #ededf0; font-size: 10px; font-weight: 700; }
-    .mini-icon {
-      display: grid;
-      place-items: center;
-      width: 24px;
-      height: 24px;
-      border: 1px solid rgba(241,107,112,.17);
-      border-radius: 8px;
-      color: #ff9296;
-      background: var(--red-soft);
+    .hero-foot {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 12px;
+      color: var(--text-3);
       font-size: 12px;
     }
-    .sync-label { color: var(--green); font-size: 8px; }
+
+    /* ───────── Cards ───────── */
+    .card {
+      margin-bottom: 12px;
+      padding: 16px 16px 14px;
+      border-radius: 22px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; }
+    .card-title { color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+    .card-meta { color: var(--text-3); font-size: 12px; }
+    #clipboardSync { color: var(--green); }
+
     .clipboard-preview {
       display: -webkit-box;
-      max-height: 48px;
       margin-top: 10px;
       overflow: hidden;
-      color: #b9bac2;
-      font-size: 9px;
-      line-height: 1.6;
+      font-size: 14px;
+      line-height: 1.45;
+      letter-spacing: -.1px;
       overflow-wrap: anywhere;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;
     }
-    .clipboard-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; }
-    .clipboard-time { color: #777984; font-size: 8px; }
+
+    .clipboard-actions { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+    .clipboard-time { color: var(--text-3); font-size: 12px; }
     .copy-button {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 7px 10px;
-      border: 1px solid rgba(241,107,112,.23);
-      border-radius: 9px;
-      color: #ffb0b2;
-      background: rgba(241,107,112,.10);
-      font-size: 8px;
-      font-weight: 700;
+      gap: 7px;
+      padding: 8px 16px;
+      border: 0;
+      border-radius: 999px;
+      color: #111;
+      background: #fff;
+      font-size: 12.5px;
+      font-weight: 650;
       cursor: pointer;
-      transition: background .2s ease, transform .2s ease;
+      transition: transform .15s ease, opacity .2s ease;
     }
-    .copy-button:hover { background: rgba(241,107,112,.18); }
-    .copy-button:active { transform: scale(.97); }
+    .copy-button svg { width: 14px; height: 14px; }
+    .copy-button:hover { opacity: .9; }
+    .copy-button:active { transform: scale(.95); }
 
     /* Calls */
-    .calls-card { padding-bottom: 5px; }
-    .calls-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .calls-title-wrap { display: flex; align-items: center; gap: 7px; }
-    .calls-title { color: #ededf0; font-size: 10px; font-weight: 700; }
-    .call-count { padding: 3px 6px; border-radius: 10px; color: #ff9a9e; background: var(--red-soft); font-size: 8px; }
-    .call-row { display: flex; align-items: center; gap: 9px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.055); }
+    #callsList { margin-top: 4px; }
+    .call-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 0;
+      border-top: 1px solid var(--line);
+    }
+    .call-row:first-child { border-top: 0; }
     .avatar {
       display: grid;
       flex: 0 0 auto;
       place-items: center;
-      width: 31px;
-      height: 31px;
-      border: 1px solid rgba(255,255,255,.08);
-      border-radius: 11px;
-      color: #e7b9ba;
-      background: rgba(241,107,112,.10);
-      font-size: 10px;
-      font-weight: 750;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.10);
+      font-size: 14px;
+      font-weight: 600;
     }
+    .call-row.is-missed .avatar { color: var(--red); background: rgba(255,93,108,.14); }
     .call-details { flex: 1; min-width: 0; }
-    .caller-name { overflow: hidden; color: #e9e9ed; font-size: 9px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-    .caller-meta { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: #858691; font-size: 8px; }
-    .call-type { display: inline-flex; align-items: center; gap: 4px; }
-    .call-type.incoming { color: #8bd8ad; }
-    .call-type.missed { color: #f18b90; }
-    .call-time { flex: 0 0 auto; color: #777984; font-size: 8px; }
+    .caller-name { overflow: hidden; font-size: 13.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+    .call-row.is-missed .caller-name { color: var(--red); }
+    .caller-meta { display: flex; align-items: center; gap: 6px; margin-top: 3px; color: var(--text-3); font-size: 12px; }
+    .call-type.incoming, .call-type.missed { color: inherit; }
+    .call-time { flex: 0 0 auto; color: var(--text-3); font-size: 12px; }
 
-    .empty-state { padding: 13px 4px; color: #858691; text-align: center; font-size: 9px; line-height: 1.6; }
+    .empty-state { padding: 14px 0 6px; color: var(--text-3); font-size: 13px; line-height: 1.5; }
+
+    /* ───────── Footer ───────── */
     .footer {
       display: flex;
       flex: 0 0 auto;
       align-items: center;
       justify-content: space-between;
-      padding: 10px 2px 0;
-      border-top: 1px solid rgba(255,255,255,.075);
-      color: #777984;
-      font-size: 8px;
+      padding: 12px 4px 0;
+      color: var(--text-3);
+      font-size: 12px;
     }
-    .footer-device { display: flex; align-items: center; gap: 6px; }
+    .footer-device { display: flex; align-items: center; gap: 8px; }
     .footer-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+    .footer > span:last-child { display: none; }
 
+    /* ───────── Toast ───────── */
     .toast {
       position: absolute;
       z-index: 20;
-      right: 16px;
-      bottom: 50px;
-      padding: 9px 12px;
-      border: 1px solid rgba(119,215,170,.2);
-      border-radius: 10px;
-      color: #b9f0d2;
-      background: rgba(25,45,37,.96);
-      box-shadow: 0 8px 24px rgba(0,0,0,.25);
-      font-size: 9px;
+      left: 50%;
+      bottom: 52px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      color: #111;
+      background: #fff;
+      box-shadow: 0 12px 30px rgba(0,0,0,.4);
+      font-size: 12.5px;
+      font-weight: 650;
+      white-space: nowrap;
       opacity: 0;
-      transform: translateY(6px);
+      transform: translate(-50%, 8px);
       pointer-events: none;
       transition: opacity .2s ease, transform .2s ease;
     }
-    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    @media (max-height: 500px) {
-      .widget-container { padding: 13px; }
-      .topbar { padding-bottom: 9px; }
-      .card { margin-bottom: 8px; padding: 10px; }
-      .battery-main { margin-top: 9px; }
-      .battery-track { margin-top: 9px; }
+    @media (max-height: 520px) {
+      .hero { padding: 16px 4px 18px; }
+      .hero-number strong { font-size: 68px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
@@ -393,125 +389,94 @@
 
     <!-- QR pairing screen: keep these IDs for the existing Electron pairing script. -->
     <div class="pair-screen" id="pairScreen">
-      <div class="pair-icon">ϟ</div>
+      <div class="pair-icon"></div>
       <div class="pair-title">Connect your phone</div>
-      <p class="pair-description">
-        Scan this QR code with your AXU mobile app
-        to connect your phone to this desktop.
-      </p>
+      <p class="pair-description">Scan this code with the AXU app on your phone.</p>
       <div class="qr-frame"><div id="qrcode"></div></div>
       <div class="pair-instruction">Scan to pair your device</div>
-      <div class="pair-hint">Keep your phone nearby while connecting</div>
-      <button class="pair-button no-drag" id="nextButton">Next <span>→</span></button>
+      <div class="pair-hint">Keep your phone nearby</div>
+      <button class="pair-button no-drag" id="nextButton">Next</button>
     </div>
 
     <!-- Dashboard -->
     <main class="dashboard hidden" id="dashboard">
       <header class="topbar">
         <div class="brand">
-          <div class="brand-logo">ϟ</div>
-          <div>
-            <div class="brand-name">AX<span>U</span></div>
-            <div class="version">DESKTOP COMPANION</div>
-          </div>
+          <div class="brand-logo"></div>
+          <div class="brand-name">AXU</div>
+          <div class="version"></div>
         </div>
-        <div class="live"><span class="live-dot"></span><span id="connectionLabel">CONNECTED</span></div>
+        <div class="live"><span class="live-dot"></span><span id="connectionLabel">Connected</span></div>
       </header>
 
       <div class="dashboard-scroll no-drag">
 
         <!-- BATTERY -->
-        <section>
-          <div class="section-heading">
-            <div class="section-title">Your phone</div>
-            <div class="section-meta" id="batteryUpdated">LIVE BATTERY</div>
+        <section class="hero" id="batteryCard">
+          <div class="hero-top">
+            <span id="phoneName">Connected phone</span>
+            <span class="battery-state" id="chargingStatus">On battery</span>
           </div>
 
-          <div class="card battery-card">
-            <div class="battery-top">
-              <div>
-                <div class="device-name" id="phoneName">Connected phone</div>
-                <div class="device-subtitle">Battery status</div>
-              </div>
-              <div class="battery-state" id="chargingStatus">Discharging</div>
-            </div>
+          <div class="hero-number">
+            <strong id="batteryValue">84</strong><span>%</span>
+          </div>
 
-            <div class="battery-main">
-              <div class="battery-symbol" aria-hidden="true"><div class="battery-fill" id="batteryIconFill"></div></div>
-              <div>
-                <div class="battery-percent">
-                  <strong id="batteryValue">84</strong><span>%</span>
-                </div>
-                <div class="battery-caption" id="batteryCaption">Good battery level</div>
-              </div>
-            </div>
+          <div class="bar"><div class="bar-fill" id="batteryProgress"></div></div>
 
-            <div class="battery-track"><div class="battery-track-fill" id="batteryProgress"></div></div>
-            <div class="battery-foot">
-              <span id="batteryStateDetail">On battery</span>
-              <span id="batteryLastSync">Updated just now</span>
-            </div>
+          <div class="hero-foot">
+            <span id="batteryCaption">Good battery level</span>
+            <span id="batteryLastSync">Updated just now</span>
+          </div>
+
+          <!-- Kept so existing scripts that target these IDs don't break -->
+          <div hidden>
+            <span id="batteryUpdated"></span>
+            <span id="batteryStateDetail"></span>
+            <span id="batteryIconFill"></span>
           </div>
         </section>
 
         <!-- CLIPBOARD -->
-        <section>
-          <div class="section-heading">
-            <div class="section-title">Clipboard</div>
-            <div class="section-meta">PHONE ↔ DESKTOP</div>
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">Clipboard</span>
+            <span class="card-meta" id="clipboardSync">● Synced</span>
           </div>
 
-          <div class="card clipboard-card">
-            <div class="clipboard-head">
-              <div class="clipboard-label"><span class="mini-icon">▤</span> Latest copied text</div>
-              <span class="sync-label" id="clipboardSync">● Synced</span>
-            </div>
+          <div class="clipboard-preview" id="clipboardText">
+            Your copied text will appear here.
+          </div>
 
-            <div class="clipboard-preview" id="clipboardText">
-              Your copied text will appear here when clipboard sync is connected.
-            </div>
-
-            <div class="clipboard-actions">
-              <span class="clipboard-time" id="clipboardTime">Waiting for clipboard</span>
-              <button class="copy-button" id="copyClipboardButton" type="button">
-                <span>▢</span> Copy text
-              </button>
-            </div>
+          <div class="clipboard-actions">
+            <span class="clipboard-time" id="clipboardTime">Waiting for clipboard</span>
+            <button class="copy-button" id="copyClipboardButton" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+              Copy
+            </button>
           </div>
         </section>
 
-        <!-- CALL HISTORY -->
-        <section>
-          <div class="section-heading">
-            <div class="section-title">Calls</div>
-            <div class="section-meta">RECENT ACTIVITY</div>
+        <!-- CALLS -->
+        <section class="card">
+          <div class="card-head">
+            <span class="card-title">Calls</span>
+            <span class="card-meta" id="callCount">0 calls</span>
           </div>
 
-          <div class="card calls-card">
-            <div class="calls-head">
-              <div class="calls-title-wrap">
-                <span class="mini-icon">⌕</span>
-                <span class="calls-title">Recent calls</span>
-              </div>
-              <span class="call-count" id="callCount">0 calls</span>
-            </div>
-
-            <div id="callsList">
-              <div class="empty-state">
-                Your incoming and missed calls will appear here once call notifications are connected.
-              </div>
-            </div>
+          <div id="callsList">
+            <div class="empty-state">Missed and incoming calls will show up here.</div>
           </div>
         </section>
       </div>
 
       <footer class="footer">
         <div class="footer-device"><span class="footer-dot"></span><span id="deviceFooter">Phone connected to Ubuntu</span></div>
-        <span>AXU · DESKTOP</span>
+        <span>AXU Desktop</span>
       </footer>
     </main>
 
-    <div class="toast" id="toast" role="status" aria-live="polite">Copied to clipboard</div>
+    <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -520,6 +485,7 @@
   <script>
     (() => {
       const $ = (id) => document.getElementById(id);
+      const root = document.querySelector(".widget-container");
       let latestClipboardText = "";
 
       function showToast(message) {
@@ -545,13 +511,18 @@
           const value = Math.max(0, Math.min(100, Math.round(Number(level))));
           $("batteryValue").textContent = value;
           $("batteryProgress").style.width = `${value}%`;
-          $("batteryIconFill").style.width = `${value}%`;
-          $("batteryCaption").textContent = value <= 20 ? "Battery running low" : value >= 80 ? "Good battery level" : "Battery level";
+          $("batteryCaption").textContent =
+            value <= 20 ? "Battery running low" : value >= 80 ? "Good battery level" : "Battery level";
+
+          root.classList.toggle("is-low", value <= 20);
+          root.classList.toggle("is-mid", value > 20 && value <= 50);
         }
+
         if (typeof charging === "boolean") {
-          $("chargingStatus").textContent = charging ? "Charging" : "Discharging";
-          $("batteryStateDetail").textContent = charging ? "Power connected" : "On battery";
+          $("chargingStatus").textContent = charging ? "⚡ Charging" : "On battery";
+          root.classList.toggle("is-charging", charging);
         }
+
         if (phoneName) $("phoneName").textContent = String(phoneName);
         $("batteryLastSync").textContent = "Updated just now";
       };
@@ -562,7 +533,7 @@
         $("callCount").textContent = `${safeCalls.length} ${safeCalls.length === 1 ? "call" : "calls"}`;
 
         if (!safeCalls.length) {
-          list.innerHTML = '<div class="empty-state">No recent calls to show.</div>';
+          list.innerHTML = '<div class="empty-state">No recent calls.</div>';
           return;
         }
 
@@ -572,7 +543,7 @@
           const name = String(call.name || call.number || "Unknown caller");
           const number = String(call.number || "");
           const row = document.createElement("div");
-          row.className = "call-row";
+          row.className = missed ? "call-row is-missed" : "call-row";
 
           const avatar = document.createElement("div");
           avatar.className = "avatar";
@@ -590,7 +561,7 @@
 
           const type = document.createElement("span");
           type.className = `call-type ${missed ? "missed" : "incoming"}`;
-          type.textContent = missed ? "↙ Missed call" : "↗ Incoming call";
+          type.textContent = missed ? "↙ Missed" : "↗ Incoming";
           meta.appendChild(type);
 
           if (number && number !== name) {
@@ -631,10 +602,10 @@
             area.remove();
             if (!copied) throw new Error("Copy failed");
           }
-          showToast("Copied to desktop clipboard");
+          showToast("Copied");
         } catch (error) {
           console.error("AXU clipboard copy failed:", error);
-          showToast("Could not copy text");
+          showToast("Could not copy");
         }
       });
     })();

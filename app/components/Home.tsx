@@ -30,7 +30,6 @@ const supabase = createClient(
 
 const BACKGROUND_TASK_NAME = 'SAVE_BATTERY_INFO';
 
-/* ───────────── Design tokens ───────────── */
 const C = {
   bgTop: '#0B1026',
   bgMid: '#1A1040',
@@ -50,9 +49,8 @@ const C = {
 
 const ACCENT_GRADIENT = [C.accentA, C.accentB] as const;
 
-BackgroundTask; // keep import referenced for tree-shaking safety
+BackgroundTask;
 
-/* ───────────── Background task ───────────── */
 TaskManager.defineTask(BACKGROUND_TASK_NAME, async () => {
   try {
     const widgetId = await AsyncStorage.getItem('widget-id');
@@ -98,7 +96,6 @@ async function registerBackgroundTask() {
   }
 }
 
-/* ───────────── UI building blocks ───────────── */
 
 function AppBackground({ children }: any) {
   return (
@@ -362,7 +359,6 @@ function Corner({ pos }: { pos: 'tl' | 'tr' | 'bl' | 'br' }) {
   return <View style={[base, map[pos]]} />;
 }
 
-/* ───────────── Screen ───────────── */
 
 export const Home = () => {
   const [isSetupComplete, setIsSetupComplete] = useState(false);
@@ -633,7 +629,6 @@ export const Home = () => {
     );
   }
 
-  /* ── Dashboard ── */
   return (
     <AppBackground>
       <ScrollView
@@ -644,7 +639,6 @@ export const Home = () => {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* Header */}
         <View
           style={{
             flexDirection: 'row',
@@ -692,7 +686,6 @@ export const Home = () => {
           <StatusPill label="Connected" />
         </View>
 
-        {/* Battery hero */}
         <Glass strong style={{ borderRadius: 36 }}>
           <View
             style={{
