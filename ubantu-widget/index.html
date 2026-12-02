@@ -353,27 +353,6 @@
     .footer-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
     .footer > span:last-child { display: none; }
 
-    /* ───────── Toast ───────── */
-    .toast {
-      position: absolute;
-      z-index: 20;
-      left: 50%;
-      bottom: 52px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      color: #111;
-      background: #fff;
-      box-shadow: 0 12px 30px rgba(0,0,0,.4);
-      font-size: 12.5px;
-      font-weight: 650;
-      white-space: nowrap;
-      opacity: 0;
-      transform: translate(-50%, 8px);
-      pointer-events: none;
-      transition: opacity .2s ease, transform .2s ease;
-    }
-    .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
     @media (max-height: 520px) {
       .hero { padding: 16px 4px 18px; }
       .hero-number strong { font-size: 68px; }
@@ -445,11 +424,11 @@
           </div>
 
           <div class="clipboard-preview" id="clipboardText">
-            Your copied text will appear here.
+            Meeting moved to 4 PM — see you in the usual room.
           </div>
 
           <div class="clipboard-actions">
-            <span class="clipboard-time" id="clipboardTime">Waiting for clipboard</span>
+            <span class="clipboard-time" id="clipboardTime">Updated just now</span>
             <button class="copy-button" id="copyClipboardButton" type="button">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
               Copy
@@ -461,11 +440,26 @@
         <section class="card">
           <div class="card-head">
             <span class="card-title">Calls</span>
-            <span class="card-meta" id="callCount">0 calls</span>
+            <span class="card-meta" id="callCount">2 calls</span>
           </div>
 
           <div id="callsList">
-            <div class="empty-state">Missed and incoming calls will show up here.</div>
+            <div class="call-row is-missed">
+              <div class="avatar">M</div>
+              <div class="call-details">
+                <div class="caller-name">Mom</div>
+                <div class="caller-meta"><span class="call-type missed">↙ Missed</span></div>
+              </div>
+              <span class="call-time">2m ago</span>
+            </div>
+            <div class="call-row">
+              <div class="avatar">A</div>
+              <div class="call-details">
+                <div class="caller-name">Arjun</div>
+                <div class="caller-meta"><span class="call-type incoming">↗ Incoming</span></div>
+              </div>
+              <span class="call-time">1h ago</span>
+            </div>
           </div>
         </section>
       </div>
@@ -476,7 +470,6 @@
       </footer>
     </main>
 
-    <div class="toast" id="toast" role="status" aria-live="polite">Copied</div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -486,25 +479,8 @@
     (() => {
       const $ = (id) => document.getElementById(id);
       const root = document.querySelector(".widget-container");
-      let latestClipboardText = "";
-
-      function showToast(message) {
-        const toast = $("toast");
-        if (!toast) return;
-        toast.textContent = message;
-        toast.classList.add("show");
-        clearTimeout(showToast.timer);
-        showToast.timer = setTimeout(() => toast.classList.remove("show"), 1800);
-      }
 
       window.AXU = window.AXU || {};
-
-      window.AXU.setClipboardText = (text, updatedAt = "Just now") => {
-        latestClipboardText = String(text ?? "");
-        $("clipboardText").textContent = latestClipboardText || "Clipboard is empty.";
-        $("clipboardTime").textContent = latestClipboardText ? `Updated ${updatedAt}` : "Clipboard is empty";
-        $("clipboardSync").textContent = "● Synced";
-      };
 
       window.AXU.setBattery = ({ level, charging, phoneName } = {}) => {
         if (Number.isFinite(Number(level))) {
@@ -526,88 +502,6 @@
         if (phoneName) $("phoneName").textContent = String(phoneName);
         $("batteryLastSync").textContent = "Updated just now";
       };
-
-      window.AXU.setCalls = (calls = []) => {
-        const list = $("callsList");
-        const safeCalls = Array.isArray(calls) ? calls.slice(0, 8) : [];
-        $("callCount").textContent = `${safeCalls.length} ${safeCalls.length === 1 ? "call" : "calls"}`;
-
-        if (!safeCalls.length) {
-          list.innerHTML = '<div class="empty-state">No recent calls.</div>';
-          return;
-        }
-
-        list.replaceChildren();
-        safeCalls.forEach((call) => {
-          const missed = String(call.type || "").toLowerCase() === "missed";
-          const name = String(call.name || call.number || "Unknown caller");
-          const number = String(call.number || "");
-          const row = document.createElement("div");
-          row.className = missed ? "call-row is-missed" : "call-row";
-
-          const avatar = document.createElement("div");
-          avatar.className = "avatar";
-          avatar.textContent = name.trim().charAt(0).toUpperCase() || "?";
-
-          const details = document.createElement("div");
-          details.className = "call-details";
-
-          const caller = document.createElement("div");
-          caller.className = "caller-name";
-          caller.textContent = name;
-
-          const meta = document.createElement("div");
-          meta.className = "caller-meta";
-
-          const type = document.createElement("span");
-          type.className = `call-type ${missed ? "missed" : "incoming"}`;
-          type.textContent = missed ? "↙ Missed" : "↗ Incoming";
-          meta.appendChild(type);
-
-          if (number && number !== name) {
-            const separator = document.createElement("span");
-            separator.textContent = "·";
-            const phone = document.createElement("span");
-            phone.textContent = number;
-            meta.append(separator, phone);
-          }
-
-          details.append(caller, meta);
-
-          const time = document.createElement("span");
-          time.className = "call-time";
-          time.textContent = String(call.time || "");
-
-          row.append(avatar, details, time);
-          list.appendChild(row);
-        });
-      };
-
-      $("copyClipboardButton")?.addEventListener("click", async () => {
-        if (!latestClipboardText) {
-          showToast("Nothing to copy yet");
-          return;
-        }
-        try {
-          if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(latestClipboardText);
-          } else {
-            const area = document.createElement("textarea");
-            area.value = latestClipboardText;
-            area.style.position = "fixed";
-            area.style.opacity = "0";
-            document.body.appendChild(area);
-            area.select();
-            const copied = document.execCommand("copy");
-            area.remove();
-            if (!copied) throw new Error("Copy failed");
-          }
-          showToast("Copied");
-        } catch (error) {
-          console.error("AXU clipboard copy failed:", error);
-          showToast("Could not copy");
-        }
-      });
     })();
   </script>
 </body>
