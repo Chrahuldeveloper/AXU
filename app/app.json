@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "AXU",
-    "slug": "my-expo-app",
+    "name": "Parallex",
+    "slug": "Parallex",
     "version": "1.0.0",
     "web": {
       "favicon": "./assets/favicon.png"
@@ -28,14 +28,14 @@
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.rahul-developer.myexpoapp"
+      "bundleIdentifier": "com.rahul-developer.Parallex"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.rahul_developer.myexpoapp"
+      "package": "com.rahul_developer.Parallex"
     },
     "extra": {
       "eas": {
