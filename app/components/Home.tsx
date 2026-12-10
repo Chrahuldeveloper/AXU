@@ -19,6 +19,7 @@ import { models, useImageEmbedder } from 'react-native-executorch';
 import type { ImageBuffer } from 'react-native-executorch/cv';
 import FaceDetection from '@react-native-ml-kit/face-detection';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import ForceGraph3D from './ForceGraph3D';
 
 
 cssInterop(LinearGradient, { className: 'style' });
@@ -573,7 +574,7 @@ export const Home = () => {
   return (
     <View className="flex-1 bg-[#0A0A0F] pt-14">
       <Background />
-
+{/* 
       <Header />
 
       {hasImages ? (
@@ -593,7 +594,9 @@ export const Home = () => {
           onContinue={continueAction}
           ready={!!embedder.isReady}
         />
-      )}
+      )} */}
+
+      <ForceGraph3D/>
     </View>
   );
 };
