@@ -17,17 +17,15 @@ import Animated, {
 import { Skia, AlphaType, ColorType } from '@shopify/react-native-skia';
 import { models, useImageEmbedder } from 'react-native-executorch';
 import type { ImageBuffer } from 'react-native-executorch/cv';
+import FaceDetection from '@react-native-ml-kit/face-detection';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+
+
 
 cssInterop(LinearGradient, { className: 'style' });
 
 const SERIF = 'ios:font-[Georgia] android:font-[serif]';
-
-/*
-  Motion language
-  - One easing curve everywhere: a slow, soft deceleration. No springs, no bounce, no loops.
-  - Things fade in and rise a few pixels. Nothing pops, zooms or floats.
-  - Staggers are tiny (40-60ms) and capped, so lists feel composed, not busy.
-*/
 const EASE = Easing.out(Easing.cubic);
 
 const reveal = (delay = 0, duration = 700) =>
@@ -38,7 +36,6 @@ const fade = (delay = 0, duration = 600) =>
 
 const settle = LinearTransition.duration(380).easing(EASE);
 
-/* ───────────────────────── Background (static) ───────────────────────── */
 
 const Background = () => (
   <View pointerEvents="none" className="absolute inset-0">
@@ -56,7 +53,6 @@ const Background = () => (
   </View>
 );
 
-/* ───────────────────────── Header ───────────────────────── */
 
 const Header = () => (
   <Animated.View
@@ -74,7 +70,6 @@ const Header = () => (
   </Animated.View>
 );
 
-/* ───────────────────────── Empty state ───────────────────────── */
 
 const Frame = ({
   rotate,
@@ -176,8 +171,6 @@ const Empty = ({ onPick }: { onPick: () => void }) => (
   </View>
 );
 
-/* ───────────────────────── Tiles ───────────────────────── */
-
 const Tile = ({
   uri,
   onRemove,
@@ -235,7 +228,6 @@ const Cell = ({
   </Animated.View>
 );
 
-/* ───────────────────────── Selection ───────────────────────── */
 
 const Selection = ({
   images,
@@ -328,8 +320,6 @@ const Selection = ({
   );
 };
 
-/* ───────────────────────── Bottom bar ───────────────────────── */
-
 const BottomBar = ({
   images,
   onContinue,
@@ -400,7 +390,6 @@ const BottomBar = ({
   </Animated.View>
 );
 
-/* ───────────────────────── Home (logic unchanged) ───────────────────────── */
 
 export const Home = () => {
   const [images, setImages] = useState<string[]>([]);
@@ -536,15 +525,47 @@ export const Home = () => {
       const embeddings: Float32Array[] = [];
 
       for (const uri of images) {
-        const imageBuffer = await uriToBuffer(uri);
-        const vector = await embedder.embed(imageBuffer);
-        embeddings.push(vector);
+        const faces = await FaceDetection.detect(uri, {
+          landmarkMode: 'all',
+          contourMode: 'none',
+          classificationMode: 'all',
+          performanceMode: 'fast',
+        });
+
+        console.log(faces)
+
+        console.log('Detected faces:', JSON.stringify(faces, null, 2));
+
+
+        const { left, top, width, height } = faces[0].frame;
+
+        const context = ImageManipulator.manipulate(uri);
+
+        context.crop({
+          originX: Math.max(0, left),
+          originY: Math.max(0, top),
+          width,
+          height,
+        });
+
+        const renderedImage = context.renderAsync()
+
+        const cropped = (await renderedImage).saveAsync({
+          format : SaveFormat.JPEG
+        })
+
+        console.log(cropped)
+
+
+        // const imageBuffer = await uriToBuffer(uri);
+        // const vector = await embedder.embed(imageBuffer);
+        // embeddings.push(vector);
       }
 
-      console.log(embeddings)
-      const groupedImages = groupImages(images, embeddings);
+      // console.log(embeddings)
+      // const groupedImages = groupImages(images, embeddings);
 
-      console.log('Grouped Images:', groupedImages);
+      // console.log('Grouped Images:', groupedImages);
 
       console.log('Total embeddings:', embeddings.length);
     } catch (error) {
