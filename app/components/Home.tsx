@@ -21,8 +21,6 @@ import FaceDetection from '@react-native-ml-kit/face-detection';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 
-
-
 cssInterop(LinearGradient, { className: 'style' });
 
 const SERIF = 'ios:font-[Georgia] android:font-[serif]';
@@ -548,24 +546,22 @@ export const Home = () => {
           height,
         });
 
-        const renderedImage = context.renderAsync()
+        const renderedImage = await context.renderAsync()
 
-        const cropped = (await renderedImage).saveAsync({
+        const cropped = await renderedImage.saveAsync({
           format : SaveFormat.JPEG
         })
 
-        console.log(cropped)
 
-
-        // const imageBuffer = await uriToBuffer(uri);
-        // const vector = await embedder.embed(imageBuffer);
-        // embeddings.push(vector);
+        const imageBuffer = await uriToBuffer(cropped.uri);
+        const vector = await embedder.embed(imageBuffer);
+        embeddings.push(vector);
       }
 
-      // console.log(embeddings)
-      // const groupedImages = groupImages(images, embeddings);
+      console.log(embeddings)
+      const groupedImages = groupImages(images, embeddings);
 
-      // console.log('Grouped Images:', groupedImages);
+      console.log('Grouped Images:', groupedImages);
 
       console.log('Total embeddings:', embeddings.length);
     } catch (error) {
