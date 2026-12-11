@@ -550,7 +550,7 @@ export const Home = () => {
         const renderedImage = await context.renderAsync()
 
         const cropped = await renderedImage.saveAsync({
-          format : SaveFormat.JPEG
+          format: SaveFormat.JPEG
         })
 
 
@@ -572,9 +572,10 @@ export const Home = () => {
 
 
   return (
-    <View className="flex-1 bg-[#0A0A0F] pt-14">
-      <Background />
-{/* 
+    <>
+      {/* <View className="flex-1 bg-[#0A0A0F] pt-14"> */}
+      {/* <Background /> */}
+      {/* 
       <Header />
 
       {hasImages ? (
@@ -593,10 +594,11 @@ export const Home = () => {
           images={images}
           onContinue={continueAction}
           ready={!!embedder.isReady}
-        />
+          />
       )} */}
 
-      <ForceGraph3D/>
-    </View>
+      {/* </View> */}
+      <ForceGraph3D />
+    </>
   );
 };
