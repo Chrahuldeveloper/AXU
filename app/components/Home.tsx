@@ -543,8 +543,12 @@ export const Home = () => {
         if (visited[j] === true) continue;
 
         const score = cosineSimilarity(embeddings[i], embeddings[j])!;
+        console.log(
+  "Similarity between photo 1 and 2:",
+  cosineSimilarity(embeddings[0], embeddings[1])
+);
 
-        if (score >= 0.8) {
+        if (score >= 0.40) {
           currentGroup.push(images[j]);
           visited[j] = true;
         }
@@ -599,6 +603,12 @@ export const Home = () => {
       const res = await currentSession?.run({
         [currentSession.inputNames[0]]: tensor,
       })
+
+
+      const output = res!.embedding;
+
+      console.log("Embedding length:", output.dims);
+      console.log("First 10 values:", Array.from(output.data).slice(0, 10));
 
       const rawEmbedding = res![
         currentSession!.outputNames[0]
@@ -676,7 +686,7 @@ export const Home = () => {
         console.log("Successfully processed:", uri);
 
       }
-      const groupedImages = groupImages(images, embeddings);
+      const groupedImages = groupImages(validImages, embeddings);
       console.log('Grouped Images:', groupedImages);
       setgrp(groupedImages)
     } catch (error) {
@@ -712,7 +722,7 @@ export const Home = () => {
                 <BottomBar
                   images={images}
                   onContinue={continueAction}
-                  ready={true}
+                  ready={modelReady}
                 />
               )}
 
