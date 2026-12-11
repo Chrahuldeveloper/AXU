@@ -14,13 +14,11 @@ import { GLView, type ExpoWebGLRenderingContext } from "expo-gl";
 import { Renderer, loadAsync } from "expo-three";
 import * as THREE from "three";
 
-/* ───────────────────────── Types & config ───────────────────────── */
 
 export type ImageSource = string | number;
 export type GraphSelection = { group: number; index: number; source: ImageSource };
 
 type Props = {
-  /** [[grp1 uris], [grp2 uris], ...] – each inner array is one cluster of similar images */
   groups?: ImageSource[][];
   onSelect?: (selection: GraphSelection | null) => void;
   showHint?: boolean;
@@ -42,8 +40,8 @@ const DEFAULT_GROUPS: ImageSource[][] = Array.from({ length: 6 }, (_, g) =>
   Array.from({ length: 4 + (g % 3) * 2 }, (_, i) => `https://picsum.photos/seed/g${g}-${i}/512/512`)
 );
 
-const NODE_SIZE = 16; // billboard size (photo itself ≈ 10 units, rest is glow)
-const PHOTO_R = 0.62; // photo radius inside the billboard (0–1)
+const NODE_SIZE = 16;
+const PHOTO_R = 0.62;
 const LINK_REST = 14;
 const ROTATE_SPEED = 0.006;
 const FOCUS_DISTANCE = 55;
@@ -57,7 +55,6 @@ const easeOutBack = (t: number) => {
   return 1 + (c + 1) * u * u * u + c * u * u;
 };
 
-/* ───────────────────────── Shaders ───────────────────────── */
 
 const BG_VERT = `
 varying vec2 vUv;
@@ -193,7 +190,6 @@ void main() {
   gl_FragColor = vec4(col, a);
 }`;
 
-/* ───────────────────────── Graph + physics ───────────────────────── */
 
 function buildGraph(groups: ImageSource[][]) {
   const nodes: SimNode[] = [];
@@ -204,7 +200,6 @@ function buildGraph(groups: ImageSource[][]) {
   const jitter = () => (Math.random() - 0.5) * 12;
 
   groups.forEach((group, g) => {
-    // Fibonacci sphere → evenly spaced cluster anchors
     const y = 1 - (2 * (g + 0.5)) / G;
     const r = Math.sqrt(Math.max(0, 1 - y * y));
     const th = g * Math.PI * (3 - Math.sqrt(5));
@@ -241,7 +236,6 @@ function stepPhysics(nodes: SimNode[], links: Link[], members: number[][], cen: 
     cen[g * 3] = x / n; cen[g * 3 + 1] = y / n; cen[g * 3 + 2] = z / n;
   }
 
-  // node ↔ node repulsion (stronger across clusters)
   for (let i = 0; i < nodes.length; i++) {
     const a = nodes[i];
     for (let j = i + 1; j < nodes.length; j++) {
@@ -257,7 +251,6 @@ function stepPhysics(nodes: SimNode[], links: Link[], members: number[][], cen: 
     }
   }
 
-  // cluster ↔ cluster repulsion (moves whole clusters)
   for (let g = 0; g < G; g++) {
     for (let h = g + 1; h < G; h++) {
       const dx = cen[g * 3] - cen[h * 3], dy = cen[g * 3 + 1] - cen[h * 3 + 1], dz = cen[g * 3 + 2] - cen[h * 3 + 2];
@@ -268,7 +261,6 @@ function stepPhysics(nodes: SimNode[], links: Link[], members: number[][], cen: 
     }
   }
 
-  // springs
   for (const l of links) {
     const a = nodes[l.a], b = nodes[l.b];
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
@@ -278,7 +270,6 @@ function stepPhysics(nodes: SimNode[], links: Link[], members: number[][], cen: 
     b.vx -= dx * f; b.vy -= dy * f; b.vz -= dz * f;
   }
 
-  // cohesion to cluster centre + gentle gravity + integrate
   for (const n of nodes) {
     const g = n.group * 3;
     n.vx = (n.vx + (cen[g] - n.x) * 0.012 - n.x * 0.0015) * 0.86;
@@ -290,7 +281,6 @@ function stepPhysics(nodes: SimNode[], links: Link[], members: number[][], cen: 
   }
 }
 
-/* ───────────────────────── Component ───────────────────────── */
 
 export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHint = true }: Props) {
   const groupsRef = useRef(groups);
@@ -356,7 +346,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
 
   useEffect(() => () => cleanupRef.current?.(), []);
 
-  // overlay animations
   const cardAnim = useRef(new Animated.Value(0)).current;
   const hintAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
@@ -399,7 +388,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
     bg.renderOrder = -10;
     scene.add(bg);
 
-    /* starfield */
     const STARS = 900;
     const sPos = new Float32Array(STARS * 3), sSize = new Float32Array(STARS), sPhase = new Float32Array(STARS);
     for (let i = 0; i < STARS; i++) {
@@ -447,7 +435,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
       return m;
     });
 
-    /* links */
     const linePos = new Float32Array(L * 6), lineCol = new Float32Array(L * 6);
     const lineGeo = new THREE.BufferGeometry();
     lineGeo.setAttribute("position", new THREE.BufferAttribute(linePos, 3));
@@ -463,7 +450,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
     lines.renderOrder = -1;
     scene.add(lines);
 
-    /* light pulses travelling along links */
     const flowPos = new Float32Array(L * 6), flowCol = new Float32Array(L * 6);
     const flowGeo = new THREE.BufferGeometry();
     flowGeo.setAttribute("position", new THREE.BufferAttribute(flowPos, 3));
@@ -479,7 +465,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
     flows.renderOrder = -1;
     scene.add(flows);
 
-    /* photo billboards */
     const photoGeo = new THREE.PlaneGeometry(NODE_SIZE, NODE_SIZE);
     const textures: THREE.Texture[] = [];
     const loaded = new Float32Array(N);
@@ -513,11 +498,10 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
           textures.push(tex);
           loaded[i] = 1;
         })
-        .catch(() => {});
+        .catch(() => { });
       return mesh;
     });
 
-    /* selection / tap */
     let selected = -1;
     const nodeScale = new Float32Array(N).fill(1);
     const nodeSel = new Float32Array(N);
@@ -561,7 +545,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
 
       stepPhysics(nodes, links, members, cen);
 
-      // floating display positions + overall bounds
       let cx = 0, cy = 0, cz = 0;
       for (let i = 0; i < N; i++) {
         const n = nodes[i];
@@ -575,7 +558,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
       for (const n of nodes) maxD = Math.max(maxD, Math.hypot(n.x - cx, n.y - cy, n.z - cz));
       boundR += (maxD - boundR) * 0.05;
 
-      // camera
       if (!c.dragging) {
         c.theta += c.vTheta;
         c.phi = clamp(c.phi + c.vPhi, MIN_PHI, MAX_PHI);
@@ -592,13 +574,11 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
       camera.position.setFromSpherical(spherical).add(camTarget);
       camera.lookAt(camTarget);
 
-      // cluster emphasis
       const selGroup = selected >= 0 ? nodes[selected].group : -1;
       for (let g = 0; g < G; g++) {
         gDim[g] += ((selGroup < 0 || g === selGroup ? 0 : 1) - gDim[g]) * 0.1;
       }
 
-      // nebulae
       const intro = clamp((t - 0.6) / 1.6, 0, 1);
       members.forEach((ids, g) => {
         let r = 0;
@@ -611,7 +591,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
           (0.2 + (g === selGroup ? 0.1 : 0)) * (1 - 0.85 * gDim[g]) * intro;
       });
 
-      // nodes
       for (let i = 0; i < N; i++) {
         const n = nodes[i];
         const appear = easeOutBack(clamp((t - 0.2 - Math.min(i * 0.03, 1.4)) / 0.9, 0, 1));
@@ -634,7 +613,6 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
         u.uFocus.value = camRadius;
       }
 
-      // links + travelling pulses
       for (let k = 0; k < L; k++) {
         const l = links[k];
         const ia = l.a * 3, ib = l.b * 3, o = k * 6;
@@ -717,8 +695,10 @@ export default function ForceGraph3D({ groups = DEFAULT_GROUPS, onSelect, showHi
       {...responder.panHandlers}
     >
       <StatusBar hidden />
-      <GLView key={graphKey} style={StyleSheet.absoluteFill} onContextCreate={onContextCreate} />
-
+      <GLView
+        style={{ flex: 1 }}
+        onContextCreate={onContextCreate}
+      />
       {glError && (
         <View pointerEvents="none" style={styles.error}>
           <Text style={styles.errorText}>3D view failed: {glError}</Text>

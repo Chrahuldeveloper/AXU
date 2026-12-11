@@ -17,6 +17,7 @@
     "@shopify/react-native-skia": "2.6.2",
     "@supabase/supabase-js": "^2.109.0",
     "expo": "~56.0.4",
+    "expo-asset": "~56.0.25",
     "expo-background-task": "~56.0.27",
     "expo-battery": "~56.0.4",
     "expo-blur": "~56.0.4",
@@ -34,10 +35,10 @@
     "expo-task-manager": "~56.0.27",
     "expo-three": "^8.0.0",
     "nativewind": "latest",
+    "onnxruntime-react-native": "^1.24.3",
     "react": "19.2.3",
     "react-native": "0.85.3",
     "react-native-blob-util": "^1.2.0",
-    "react-native-executorch": "^1.0.0",
     "react-native-reanimated": "^4.5.5",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-svg": "15.15.4",
@@ -51,6 +52,7 @@
     "eslint": "^9.25.1",
     "eslint-config-expo": "~56.0.4",
     "eslint-config-prettier": "^10.1.2",
+    "patch-package": "^8.0.1",
     "prettier": "^3.2.5",
     "prettier-plugin-tailwindcss": "^0.5.11",
     "tailwindcss": "^3.4.0",
@@ -58,7 +60,8 @@
   },
   "overrides": {
     "react-native-reanimated": "$react-native-reanimated",
-    "react-native-worklets": "$react-native-worklets"
+    "react-native-worklets": "$react-native-worklets",
+    "postinstall": "patch-package"
   },
   "main": "node_modules/expo/AppEntry.js",
   "private": true,

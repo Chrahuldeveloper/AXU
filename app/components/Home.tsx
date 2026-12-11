@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { cssInterop } from 'nativewind';
@@ -15,11 +15,12 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { Skia, AlphaType, ColorType } from '@shopify/react-native-skia';
-import { models, useImageEmbedder } from 'react-native-executorch';
-import type { ImageBuffer } from 'react-native-executorch/cv';
 import FaceDetection from '@react-native-ml-kit/face-detection';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import ForceGraph3D from './ForceGraph3D';
+import * as ort from "onnxruntime-react-native";
+import { Asset } from "expo-asset";
+import * as FileSystem from "expo-file-system/legacy";
 
 
 cssInterop(LinearGradient, { className: 'style' });
@@ -390,12 +391,54 @@ const BottomBar = ({
 );
 
 
-export const Home = () => {
-  const [images, setImages] = useState<string[]>([]);
 
-  const embedder = useImageEmbedder(
-    models.imageEmbeddings.CLIP_VIT_BASE_PATCH32.DEFAULT
-  );
+
+export const Home = () => {
+
+
+
+
+  const [images, setImages] = useState<string[]>([]);
+  const [grp, setgrp] = useState<string[][]>([])
+  const [modelReady, setModelReady] = useState(false);
+
+
+  const sessionRef = useRef<ort.InferenceSession>(null)
+
+
+  useEffect(() => {
+    async function loadArcFace() {
+      try {
+        console.log("Loading ArcFace...");
+
+        const modelAsset = Asset.fromModule(
+          require("../assets/models/arc.onnx")
+        );
+
+        await modelAsset.downloadAsync();
+
+        const modelPath = modelAsset.localUri;
+
+        if (!modelPath) {
+          throw new Error("ArcFace model path not found");
+        }
+
+        const session = await ort.InferenceSession.create(modelPath);
+
+        sessionRef.current = session;
+        setModelReady(true);
+
+        console.log("ArcFace model loaded!");
+        console.log("Inputs:", session.inputNames);
+        console.log("Outputs:", session.outputNames);
+      } catch (error) {
+        console.error("ArcFace loading failed:", error);
+        setModelReady(false);
+      }
+    }
+
+    loadArcFace();
+  }, []);
 
   const hasImages = images.length > 0;
 
@@ -431,7 +474,7 @@ export const Home = () => {
     setImages([]);
   };
 
-  const uriToBuffer = async (uri: string): Promise<ImageBuffer> => {
+  const uriToBuffer = async (uri: string) => {
     const data = await Skia.Data.fromURI(uri);
     const img = Skia.Image.MakeImageFromEncoded(data);
 
@@ -501,7 +544,7 @@ export const Home = () => {
 
         const score = cosineSimilarity(embeddings[i], embeddings[j])!;
 
-        if (score >= 0.70) {
+        if (score >= 0.8) {
           currentGroup.push(images[j]);
           visited[j] = true;
         }
@@ -514,14 +557,85 @@ export const Home = () => {
   }
 
 
-  const continueAction = async () => {
+
+  const getFaceEmbedding = async (uri: string) => {
     try {
-      if (!embedder.isReady || !embedder.embed) {
-        console.log('Model still loading...');
-        return;
+
+      const currentSession = sessionRef.current
+
+      if (!currentSession) {
+        console.log("model not loaded ")
       }
 
+
+      const imageBuffer = await uriToBuffer(uri)
+
+      if (imageBuffer.width !== 112 || imageBuffer.height !== 112) {
+        throw new Error(`Expected 112x112 image, got ${imageBuffer.width}x${imageBuffer.height}`);
+      }
+
+      const inputArray = new Float32Array(112 * 112 * 3)
+
+      for (let i = 0; i < 112 * 112; i++) {
+        const rgbaIndex = i * 4;
+        const rgbIndex = i * 3;
+
+        inputArray[rgbIndex] =
+          (imageBuffer.data[rgbaIndex] - 127.5) / 128;
+
+        inputArray[rgbIndex + 1] =
+          (imageBuffer.data[rgbaIndex + 1] - 127.5) / 128;
+
+        inputArray[rgbIndex + 2] =
+          (imageBuffer.data[rgbaIndex + 2] - 127.5) / 128;
+      }
+
+      const tensor = new ort.Tensor(
+        'float32',
+        inputArray,
+        [1, 112, 112, 3]
+      )
+
+      const res = await currentSession?.run({
+        [currentSession.inputNames[0]]: tensor,
+      })
+
+      const rawEmbedding = res![
+        currentSession!.outputNames[0]
+      ].data as Float32Array;
+
+
+      let magnitude = 0;
+
+      for (const value of rawEmbedding) {
+        magnitude += value * value;
+      }
+
+      magnitude = Math.sqrt(magnitude);
+
+      const embedding = Float32Array.from(
+        rawEmbedding,
+        value => value / magnitude
+      );
+
+      return embedding;
+
+    } catch (error) {
+      console.log(error)
+    }
+
+
+  }
+
+  const continueAction = async () => {
+    try {
+        if (!modelReady || !sessionRef.current) {
+          console.log("Please wait. ArcFace model is still loading.");
+          return;
+        }
+
       const embeddings: Float32Array[] = [];
+      const validImages: string[] = [];
 
       for (const uri of images) {
         const faces = await FaceDetection.detect(uri, {
@@ -533,12 +647,9 @@ export const Home = () => {
 
         console.log(faces)
 
-        console.log('Detected faces:', JSON.stringify(faces, null, 2));
-
-
         const { left, top, width, height } = faces[0].frame;
 
-        const context = ImageManipulator.manipulate(uri);
+        const context = ImageManipulator.manipulate(uri,);
 
         context.crop({
           originX: Math.max(0, left),
@@ -547,24 +658,27 @@ export const Home = () => {
           height,
         });
 
+        context.resize({
+          width: 112,
+          height: 112,
+        })
+
         const renderedImage = await context.renderAsync()
 
         const cropped = await renderedImage.saveAsync({
           format: SaveFormat.JPEG
         })
 
+        const embedding = await getFaceEmbedding(cropped.uri);
 
-        const imageBuffer = await uriToBuffer(cropped.uri);
-        const vector = await embedder.embed(imageBuffer);
-        embeddings.push(vector);
+        embeddings.push(embedding!);
+        validImages.push(uri);
+        console.log("Successfully processed:", uri);
+
       }
-
-      console.log(embeddings)
       const groupedImages = groupImages(images, embeddings);
-
       console.log('Grouped Images:', groupedImages);
-
-      console.log('Total embeddings:', embeddings.length);
+      setgrp(groupedImages)
     } catch (error) {
       console.error('Embedding failed:', error);
     }
@@ -573,32 +687,38 @@ export const Home = () => {
 
   return (
     <>
-      {/* <View className="flex-1 bg-[#0A0A0F] pt-14"> */}
-      {/* <Background /> */}
-      {/* 
-      <Header />
 
-      {hasImages ? (
-        <Selection
-          images={images}
-          onAdd={pickImages}
-          onRemove={remove}
-          onClear={clear}
-        />
-      ) : (
-        <Empty onPick={pickImages} />
-      )}
+      {
+        grp.length > 0 ?
+          <ForceGraph3D groups={grp} />
+          : <>
+            <View className="flex-1 bg-[#0A0A0F] pt-14">
+              <Background />
 
-      {hasImages && (
-        <BottomBar
-          images={images}
-          onContinue={continueAction}
-          ready={!!embedder.isReady}
-          />
-      )} */}
+              <Header />
 
-      {/* </View> */}
-      <ForceGraph3D />
+              {hasImages ? (
+                <Selection
+                  images={images}
+                  onAdd={pickImages}
+                  onRemove={remove}
+                  onClear={clear}
+                />
+              ) : (
+                <Empty onPick={pickImages} />
+              )}
+
+              {hasImages && (
+                <BottomBar
+                  images={images}
+                  onContinue={continueAction}
+                  ready={true}
+                />
+              )}
+
+            </View>
+          </>
+      }
     </>
   );
 };

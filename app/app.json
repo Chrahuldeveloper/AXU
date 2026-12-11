@@ -18,7 +18,8 @@
         }
       ],
       "expo-background-task",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-asset"
     ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
